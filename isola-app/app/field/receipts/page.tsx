@@ -1,6 +1,6 @@
-import ThmSubmit from "@/components/ThmSubmit";
+import { redirect } from "next/navigation";
 
-// Tyler's crew login: materials he paid for on Isola jobs (approved by Mike on the THM tab)
+// Receipts now live on Team Up (materials is one of the things Tyler can log there)
 export default function Page() {
-  return <ThmSubmit crew />;
+  redirect("/field/teamup");
 }

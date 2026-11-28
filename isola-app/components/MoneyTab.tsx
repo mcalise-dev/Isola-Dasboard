@@ -55,7 +55,7 @@ export default function MoneyTab() {
       setSnapDate(row?.updated_at ?? null);
       setThmBal(
         (t.data ?? [])
-          .filter((e: any) => e.bucket === "inv94" && !e.is_open)
+          .filter((e: any) => !e.is_open)
           .reduce((a: number, e: any) => a + (e.side === "owes_isola" ? 1 : -1) * Number(e.amount), 0)
       );
       setJobs(j.data ?? []);
@@ -321,8 +321,8 @@ export default function MoneyTab() {
       ) : null}
 
       <Link href="/thm" className="flex min-h-[48px] items-center justify-between rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-white/20">
-        <span className="text-sm font-semibold text-white">THM tab — Invoice #94</span>
-        <span className="flex items-center gap-1.5 font-semibold tabular-nums text-white">{thmBal == null ? "…" : money(thmBal)} <ArrowRight size={16} /></span>
+        <span className="text-sm font-semibold text-white">{thmBal != null && thmBal < 0 ? "THM tab — you owe THM" : "THM tab — THM owes you"}</span>
+        <span className="flex items-center gap-1.5 font-semibold tabular-nums text-white">{thmBal == null ? "…" : money(Math.abs(thmBal))} <ArrowRight size={16} /></span>
       </Link>
 
       <p className="text-xs text-neutral-500">Snapshot pulled from QuickBooks{snapDate ? " " + new Date(snapDate).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}. Ask Claude to &quot;refresh the money panel&quot; any time — it also refreshes with the Monday digest.</p>

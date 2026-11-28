@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Sun, CalendarDays, Clock, Receipt, Truck, Wallet } from "lucide-react";
+import { Sun, CalendarDays, Clock, Handshake, Truck, Wallet } from "lucide-react";
 
 const TABS = [
   { href: "/field", label: "Today", icon: Sun },
@@ -14,11 +14,11 @@ const TABS = [
 
 export default function FieldTabBar() {
   const path = usePathname();
-  // THM partner (Tyler) also gets a Receipts tab for materials he paid for
+  // THM partner (Tyler) gets his own Team Up tab (the tab + logging) and a THM jobs tab
   const [thm, setThm] = useState(false);
   useEffect(() => { createClient().rpc("crew_is_thm").then(({ data }) => setThm(!!data)); }, []);
   // THM doesn't clock in or get crew pay, so My hours and Payments are swapped for THM jobs and Receipts
-  const tabs = thm ? [...TABS.filter((t) => t.href !== "/field/hours" && t.href !== "/field/payments"), { href: "/field/thm", label: "THM jobs", icon: Truck }, { href: "/field/receipts", label: "Receipts", icon: Receipt }] : TABS;
+  const tabs = thm ? [...TABS.filter((t) => t.href !== "/field/hours" && t.href !== "/field/payments"), { href: "/field/teamup", label: "Team Up", icon: Handshake }, { href: "/field/thm", label: "THM jobs", icon: Truck }] : TABS;
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 bg-black/90 backdrop-blur-md border-t border-white/[0.08] pb-[env(safe-area-inset-bottom)]">
       <div className={`mx-auto max-w-2xl grid ${tabs.length === 6 ? "grid-cols-6" : "grid-cols-4"}`}>

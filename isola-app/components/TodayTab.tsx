@@ -84,7 +84,7 @@ export default function TodayTab() {
     setLinks(pl.data ?? []);
     setDrafts(ed.data ?? []);
     setMktDue((ct.data ?? []).filter((c: any) => !["Won", "Dead", "Client"].includes(c.stage)).length + (mt.data ?? []).length);
-    setThmBal((th.data ?? []).filter((e: any) => e.bucket === "inv94" && !e.is_open).reduce((a: number, e: any) => a + (e.side === "owes_isola" ? 1 : -1) * Number(e.amount), 0));
+    setThmBal((th.data ?? []).filter((e: any) => !e.is_open).reduce((a: number, e: any) => a + (e.side === "owes_isola" ? 1 : -1) * Number(e.amount), 0));
     setNextUp(nx.data ?? []);
     setLoading(false);
     } catch (e: any) {
@@ -395,8 +395,8 @@ export default function TodayTab() {
         ) : null}
         {thmBal != null ? (
           <Link href="/thm" className="mt-4 flex min-h-[48px] items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2 hover:border-white/20">
-            <span className="text-sm font-semibold text-white">THM tab — Invoice #94</span>
-            <span className="inline-flex items-center gap-1 text-sm font-bold tabular-nums text-white">{fmt$(thmBal)} <ChevronRight size={15} className="text-neutral-500" /></span>
+            <span className="text-sm font-semibold text-white">{thmBal != null && thmBal < 0 ? "THM tab — you owe THM" : "THM tab — THM owes you"}</span>
+            <span className="inline-flex items-center gap-1 text-sm font-bold tabular-nums text-white">{fmt$(Math.abs(thmBal))} <ChevronRight size={15} className="text-neutral-500" /></span>
           </Link>
         ) : null}
         <p className="mt-2 text-xs text-neutral-500">QuickBooks snapshot {snapAt ? new Date(snapAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "—"} · ask Claude to "refresh the money panel" for the latest.</p>

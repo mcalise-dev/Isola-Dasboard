@@ -179,7 +179,7 @@ export default function ThmTab() {
 
       {pendingItems.length ? (
         <section>
-          <SectionTitle>Receipts from Tyler — approve to put them on the tab</SectionTitle>
+          <SectionTitle>From Tyler (Team Up) — approve to put them on the tab</SectionTitle>
           <Card className="overflow-hidden">
             {pendingItems.map((it) => (
               <div key={it.id} className="flex flex-wrap items-center gap-3 border-b border-border bg-amber-500/[0.05] px-4 py-3 last:border-0">

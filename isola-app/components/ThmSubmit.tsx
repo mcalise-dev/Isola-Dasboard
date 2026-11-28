@@ -20,7 +20,7 @@ type Rcpt = { b64: string; name: string; mime: string } | null;
 const todayNY = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 // Shrink phone photos so receipts upload fast on one bar of signal.
-async function readReceipt(file: File): Promise<Rcpt> {
+export async function readReceipt(file: File): Promise<Rcpt> {
   const raw: string = await new Promise((res, rej) => {
     const r = new FileReader();
     r.onload = () => res(String(r.result));
