@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
+import { partnerLabel } from "@/lib/partners";
 
 /* ============================================================
    MONTHLY REVIEW (v6.9, 10/22/26) — one page per month.
@@ -167,7 +168,7 @@ export default function MonthlyReview() {
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-white">{nameOf(r.j)}</div>
                   <div className="truncate text-xs tabular-nums text-neutral-500">
-                    {f0(r.rev)}{r.j.contract_holder === "thm" ? " · your THM cut" : r.costed ? ` − ${f0(r.cost)} cost` : " · no costs logged"}{r.j.partner && r.j.contract_holder !== "thm" ? " · THM" : ""}
+                    {f0(r.rev)}{r.j.contract_holder === "thm" ? " · your THM cut" : r.costed ? ` − ${f0(r.cost)} cost` : " · no costs logged"}{r.j.partner && r.j.contract_holder !== "thm" ? ` · ${partnerLabel(r.j.partner)}` : ""}
                   </div>
                 </div>
                 <span className={cn("shrink-0 text-sm font-semibold tabular-nums", !r.costed ? "text-neutral-500" : (r.margin ?? 0) < 0.25 ? "text-amber-300" : "text-white")}>{r.costed ? pct(r.margin) : "—"}</span>

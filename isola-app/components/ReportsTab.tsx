@@ -10,6 +10,7 @@ import { AlertTriangle, ChevronRight, X, Check, FileDiff } from "lucide-react";
 import { LOST_REASONS, revenueOf, fmtDate, todayISO } from "@/lib/format";
 import { askText } from "@/components/Dialogs";
 import { showError, showToast } from "@/components/Toaster";
+import { partnerLabel } from "@/lib/partners";
 
 /* ============================================================
    REPORTS — the view across jobs the app never had. Everything here
@@ -245,7 +246,7 @@ export default function ReportsTab() {
                   {Number(f.actual_cost) > 0 ? (
                     <div className="mt-1 flex flex-wrap gap-2 text-xs text-neutral-500">
                       <span>cost {fmt0(Number(f.actual_cost))}</span>
-                      {Number(f.partner_share) > 0 ? <span className="text-amber-300/80">{f.partner} {fmt0(Number(f.partner_share))}</span> : null}
+                      {Number(f.partner_share) > 0 ? <span className="text-amber-300/80">{partnerLabel(f.partner)} {fmt0(Number(f.partner_share))}</span> : null}
                       <span className="text-emerald-400/80">you keep {fmt0(Number(f.net_to_isola))}</span>
                     </div>
                   ) : (
@@ -272,7 +273,7 @@ export default function ReportsTab() {
         {tile("contracted", "Contracted", fmt0(totContract), `${priced.length} priced jobs`)}
         {/* ---- what's actually yours ---- */}
         {tile("keep", "You keep", fmt0(totKeep), `${withCosts.length} jobs with costs`, "ok")}
-        {tile("partner", "To partners", fmt0(totPartner), "THM profit shares", totPartner > 0 ? "warn" : undefined)}
+        {tile("partner", "To partners", fmt0(totPartner), "Partner profit shares", totPartner > 0 ? "warn" : undefined)}
         {tile("unbilled", "Done, not billed", fmt0(unbilledTotal), `${unbilled.length} job${unbilled.length === 1 ? "" : "s"}${unbilledCOs.length ? ` + ${unbilledCOs.length} change order${unbilledCOs.length === 1 ? "" : "s"}` : ""}`, unbilledTotal > 0 ? "warn" : undefined)}
       </div>
 

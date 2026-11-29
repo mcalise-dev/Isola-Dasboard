@@ -31,6 +31,8 @@ import BudgetPanel from "@/components/field/BudgetPanel";
 import DocStudioPanel from "@/components/docs/DocStudio";
 import PhasePlan from "@/components/job/PhasePlan";
 import PunchTab from "@/components/job/PunchTab";
+import PartnerPanel from "@/components/partner/PartnerPanel";
+import { partnerInfo, partnerLabel } from "@/lib/partners";
 import { cn } from "@/lib/utils";
 import { ask } from "@/components/Dialogs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -63,7 +65,7 @@ const ORDER = ["lead", "quote", "awaiting", "booked", "progress", "complete"];
 // v90: six tabs — Plan (phases: tasks, crew, tools, vendors, schedule) and Punch list (get out & bill) are their own tabs.
 const TABS = ["overview", "plan", "punch", "money", "photos", "proposal"] as const;
 const TAB_ALIAS: Record<string, string> = {
-  partner: "thm", tyler: "thm",
+  partner: "thm", tyler: "thm", "natures-frontier": "nf",
   plans: "overview", drawings: "overview", rfi: "overview", rfis: "overview", submittals: "overview", inspections: "overview", forms: "overview",
   costs: "money", budget: "money", receipts: "money", materials_costs: "money",
   billing: "money", payments: "money", "change-orders": "money",
@@ -78,7 +80,7 @@ const TAB_ALIAS: Record<string, string> = {
 const SECTION_TAB: Record<string, (typeof TABS)[number]> = {
   tasks: "overview", activity: "overview",
   crew: "plan", dispatch: "plan",
-  thm: "money", studio: "money", invoice: "money", invoices: "money", rentals: "plan", equipment: "plan",
+  thm: "money", nf: "money", studio: "money", invoice: "money", invoices: "money", rentals: "plan", equipment: "plan",
   docs: "proposal", siteline: "proposal",
 };
 const resolve = (t: string | null | undefined): { tab: string; section: string | null } | null => {
@@ -220,6 +222,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
   const tel = String(job.contact_phone || customer?.phone || "").replace(/[^0-9+]/g, "");
   const today = todayISO();
   const withThm = job.partner === "THM" || job.contract_holder === "thm";
+  const withPartner = job.contract_holder !== "thm" ? partnerInfo(job.partner) : undefined; // v95: Nature's Frontier etc.
   // outside companies coming in the next 3 days that nobody has confirmed yet
   const schedOpen = sched.filter((e) => needsConfirm(e) && e.entry_date >= today && e.entry_date <= addDaysISO(today, 3)).length;
 
@@ -290,7 +293,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
               {job.paid_date ? <Badge variant="success">Paid</Badge> : job.invoiced_date ? <Badge variant="warning">Invoiced</Badge> : null}
               {job.status === "awaiting" && job.quoted_date ? <Badge variant={daysSince(job.quoted_date) > 30 ? "danger" : daysSince(job.quoted_date) > 14 ? "warning" : "muted"}>{daysSince(job.quoted_date)}d out</Badge> : null}
               {job.priority ? <Badge variant="warning"><Star size={11} /> Priority</Badge> : null}
-              {job.contract_holder === "thm" ? <Badge variant="warning">THM contract</Badge> : job.partner ? <Badge variant="muted">With {job.partner}</Badge> : null}
+              {job.contract_holder === "thm" ? <Badge variant="warning">THM contract</Badge> : job.partner ? <Badge variant="muted">With {partnerLabel(job.partner)}</Badge> : null}
             </div>
             <h1 className="text-2xl font-semibold leading-tight text-white md:text-[28px]">{job.job_name || job.customer}</h1>
             <p className="mt-1 truncate text-sm text-neutral-400">{[job.customer, job.location, job.job].filter(Boolean).join(" · ") || "—"}</p>
@@ -494,6 +497,12 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
                   <ThmPanel job={job} onChange={load} showBill={!partner && job.billing_type === "tm"} />
                 </section>
               ) : null}
+              {withPartner ? (
+                <section id={`sec-${withPartner.section}`} className="scroll-mt-24 space-y-4">
+                  <h2 className="text-[17px] font-semibold text-white">{withPartner.short}</h2>
+                  <PartnerPanel job={job} onChange={load} />
+                </section>
+              ) : null}
               </>)}
             </TabsContent>
 
@@ -543,6 +552,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
             {job.qbo_invoice_ref ? <KV k="QuickBooks invoice" className="mt-2">#{job.qbo_invoice_ref}</KV> : null}
             {job.contract_holder === "thm" ? <KV k="Contract holder">THM</KV> : null}
             {withThm ? <KV k="THM deal"><button className="hover:underline" onClick={() => setTab("thm")}>{job.thm_deal === "split" ? (job.partner_share ? `50/50 of net · THM $${Math.round(Number(job.partner_share)).toLocaleString()}` : "50/50 of net") : "Reimburse time + equipment"}</button></KV> : null}
+            {withPartner ? <KV k={`${withPartner.short} deal`}><button className="hover:underline" onClick={() => setTab(withPartner.section)}>{job.thm_deal === "split" ? (job.partner_share ? `50/50 of net · $${Math.round(Number(job.partner_share)).toLocaleString()} to them` : "50/50 of net") : "Pay labor + equipment"}</button></KV> : null}
           </Card>
           )}
 

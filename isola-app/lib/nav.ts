@@ -74,6 +74,7 @@ export const GROUPS: NavGroup[] = [
         { href: "/money", label: "Owed to me", icon: Wallet, badge: "money" },
         { href: "/payroll", label: "Payroll", icon: HandCoins },
         { href: "/thm", label: "THM tab", icon: Handshake },
+        { href: "/nf", label: "Nature's Frontier tab", icon: Handshake },
         { href: "/costs", label: "Costs", icon: Receipt, badge: "costs" },
         { href: "/billing", label: "Billing", icon: CreditCard, hidden: true },
         { href: "/tm", label: "T&M billing", icon: Clock },

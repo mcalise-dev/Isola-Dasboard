@@ -75,10 +75,10 @@ export default function JobForm() {
         if (mp) payload.property_id = mp.id;
       }
     }
-    // THM: a THM-held job always has THM on it; no THM means no deal
+    // Partners: a THM-held job always has THM on it; no partner means no deal (v95: NF = Nature's Frontier)
     payload.contract_holder = form.contract_holder === "thm" ? "thm" : "isola";
     if (payload.contract_holder === "thm") payload.partner = "THM";
-    payload.partner = payload.partner === "THM" ? "THM" : null;
+    payload.partner = payload.partner === "THM" || payload.partner === "NF" ? payload.partner : null;
     payload.thm_deal = payload.partner ? (form.thm_deal || "reimburse") : null;
     if (payload.status === "complete" && !editing?.completed_date) payload.completed_date = new Date().toISOString().slice(0, 10);
     const res = editing
@@ -166,21 +166,23 @@ export default function JobForm() {
               <option value="thm">THM (Tyler's contract)</option>
             </NativeSelect>
           </Field>
-          <Field label="Is THM on this job?">
-            <NativeSelect value={form.contract_holder === "thm" || form.partner === "THM" ? "yes" : "no"} disabled={form.contract_holder === "thm"}
-              onChange={(e) => set(e.target.value === "yes" ? { partner: "THM", thm_deal: form.thm_deal || "reimburse" } : { partner: "", thm_deal: "" })}>
-              <option value="no">No</option>
-              <option value="yes">Yes</option>
+          <Field label="Partner on this job">
+            <NativeSelect value={form.contract_holder === "thm" ? "THM" : (form.partner || "")} disabled={form.contract_holder === "thm"}
+              onChange={(e) => set(e.target.value ? { partner: e.target.value, thm_deal: form.thm_deal || "reimburse" } : { partner: "", thm_deal: "" })}>
+              <option value="">None</option>
+              <option value="THM">THM</option>
+              <option value="NF">Nature's Frontier</option>
             </NativeSelect>
           </Field>
-          {form.contract_holder === "thm" || form.partner === "THM" ? (
-            <Field label="Deal with THM" className="sm:col-span-2">
+          {form.contract_holder === "thm" || form.partner === "THM" || form.partner === "NF" ? (
+            <Field label={`Deal with ${form.contract_holder === "thm" || form.partner === "THM" ? "THM" : "Nature's Frontier"}`} className="sm:col-span-2">
               <NativeSelect value={form.thm_deal || "reimburse"} onChange={(e) => set({ thm_deal: e.target.value })}>
                 <option value="reimburse">Reimburse time and equipment (truck, machines, labor), no profit split</option>
                 <option value="split">50/50 split of net profit</option>
               </NativeSelect>
               <p className="mt-1 text-xs text-neutral-500">
                 {form.contract_holder === "thm" ? "THM holds it: what THM owes you goes on the job's THM tab and onto the running tab."
+                  : form.partner === "NF" ? "You hold it: Nature's Frontier's labor and equipment go on the job's partner lines, and what you owe them goes on their running tab."
                   : "You hold it: what you owe THM goes on the job's THM tab and onto the running tab."}
               </p>
             </Field>
