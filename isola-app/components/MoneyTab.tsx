@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { PageHeader, SectionTitle, Stat, Empty, ListSkeleton, LoadError } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
 import AccountingByJob from "@/components/AccountingByJob";
+import ReadyToBill from "@/components/ReadyToBill";
 import { Check, ChevronDown, ChevronRight, FileText, Link2, RotateCcw, Wallet, ArrowRight } from "lucide-react";
 
 type Inv = { customer: string; ref?: string; due: string; amount: number; days_overdue: number };
@@ -213,6 +214,8 @@ export default function MoneyTab() {
           <Stat label="Collected" value={fmt$(collectedTotal)} tone={collectedTotal ? "ok" : undefined} hint={`${collected.length} jobs`} />
         </div>
       </div>
+
+      <ReadyToBill />
 
       {snap ? (
         <Card>

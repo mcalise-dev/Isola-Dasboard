@@ -51,7 +51,7 @@ export default function ReportsTab() {
     try {
       const [f, hj, e, c, m, co] = await withTimeout(Promise.all([
         supabase.from("job_financials").select("*"),
-        supabase.from("jobs").select("id,job_name,customer,status,price,price_amount,contract_holder,isola_cut,est_costs,quoted_date,won_date,lost_date,lost_reason"),
+        supabase.from("jobs").select("id,job_name,customer,customer_id,status,price,price_amount,contract_holder,isola_cut,est_costs,quoted_date,won_date,lost_date,lost_reason,created_at,completed_date,invoiced_date,paid_date"),
         supabase.from("estimates").select("id,status,sell_price,cost_total,customer_id,job_type"),
         supabase.from("customers").select("id,name,client_type"),
         supabase.from("money_snapshot").select("data,updated_at").eq("id", 1).maybeSingle(),
@@ -124,14 +124,38 @@ export default function ReportsTab() {
   const variance = fin.filter((f) => Number(f.estimated_cost) > 0 && Number(f.actual_cost) > 0);
 
   const custType = Object.fromEntries(custs.map((c) => [c.id, c.client_type]));
-  const decided = ests.filter((e) => e.status === "won" || e.status === "lost");
+  // v8.0: win rate by client type from the jobs themselves (won_date = said yes, status lost = lost),
+  // not just Build estimates — most jobs never went through Build.
   const byClient: Record<string, { won: number; total: number }> = {};
-  decided.forEach((e) => {
-    const k = custType[e.customer_id] ?? "unknown";
+  jobs.forEach((j) => {
+    const won = !!j.won_date, lost = j.status === "lost";
+    if (!won && !lost) return;
+    const k = custType[j.customer_id] ?? "unknown";
     byClient[k] = byClient[k] ?? { won: 0, total: 0 };
     byClient[k].total += 1;
-    if (e.status === "won") byClient[k].won += 1;
+    if (won) byClient[k].won += 1;
   });
+  void ests;
+
+  // v8.0: speed — median days at each hand-off. Slow quotes lose jobs; slow invoices cost cash.
+  const dayGap = (a?: string | null, b?: string | null) => {
+    if (!a || !b) return null;
+    const d = (new Date(String(b).slice(0, 10)).getTime() - new Date(String(a).slice(0, 10)).getTime()) / 86400000;
+    return d >= 0 && d < 400 ? d : null;
+  };
+  const median = (xs: (number | null)[]) => {
+    const v = xs.filter((x): x is number => x != null).sort((a, b) => a - b);
+    if (!v.length) return null;
+    const m = Math.floor(v.length / 2);
+    return { d: v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2, n: v.length };
+  };
+  const speed = [
+    { label: "Call came in → proposal sent", r: median(jobs.map((j) => dayGap(j.created_at, j.quoted_date))), goal: 7 },
+    { label: "Proposal sent → they said yes", r: median(jobs.map((j) => dayGap(j.quoted_date, j.won_date))), goal: 14 },
+    { label: "Work done → invoiced", r: median(jobs.filter((j) => j.contract_holder !== "thm").map((j) => dayGap(j.completed_date, j.invoiced_date))), goal: 2 },
+    { label: "Invoiced → paid", r: median(jobs.filter((j) => j.contract_holder !== "thm").map((j) => dayGap(j.invoiced_date, j.paid_date))), goal: 30 },
+  ];
+  const lostNoWhy = jobs.filter((j) => j.status === "lost" && !j.lost_reason);
 
   const missing = priced.filter((f) => Number(f.actual_cost) === 0);
 
@@ -170,6 +194,13 @@ export default function ReportsTab() {
     setBusy("");
     if (error) return showError("Couldn't save: " + error.message);
     showToast("Marked lost"); load();
+  }
+  async function setLostReason(j: any, reason: string) {
+    setBusy(j.id);
+    const { error } = await supabase.from("jobs").update({ lost_reason: reason, updated_at: new Date().toISOString() }).eq("id", j.id);
+    setBusy("");
+    if (error) return showError("Couldn't save: " + error.message);
+    showToast("Reason saved"); load();
   }
   async function toggleBilled(c: any) {
     setBusy(c.id);
@@ -411,7 +442,7 @@ export default function ReportsTab() {
           <CardHeader><CardTitle>Win rate by client type</CardTitle></CardHeader>
           <CardContent className="space-y-1.5">
             {Object.keys(byClient).length === 0 ? (
-              <p className="text-sm text-neutral-500">Mark builds won or lost on the Build tab and this fills in.</p>
+              <p className="text-sm text-neutral-500">Fills in as jobs get booked or marked lost.</p>
             ) : Object.entries(byClient).map(([k, v]) => (
               <div key={k} className="flex justify-between text-sm">
                 <span className="capitalize text-neutral-300">{k.replace("_", " ")}</span>
@@ -455,6 +486,21 @@ export default function ReportsTab() {
                 ) : null}
               </>
             )}
+            {lostNoWhy.length ? (
+              <div className="space-y-1.5 border-t border-border pt-2">
+                <div className="text-xs font-medium text-amber-300/90">Lost with no reason · {lostNoWhy.length} — pick one so the pattern shows</div>
+                {lostNoWhy.map((j) => (
+                  <div key={j.id} className="flex min-h-[40px] items-center justify-between gap-2 text-sm">
+                    <a href={`/jobs/${j.id}`} className="min-w-0 truncate text-neutral-300 hover:underline">{j.job_name || j.customer}</a>
+                    <select disabled={busy === j.id} defaultValue="" onChange={(e) => e.target.value && setLostReason(j, e.target.value)}
+                      className="h-9 shrink-0 rounded-md border border-border bg-neutral-950 px-2 text-xs text-neutral-300">
+                      <option value="">Why?</option>
+                      {LOST_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            ) : null}
             {staleOut.length ? (
               <div className="space-y-1.5 border-t border-border pt-2">
                 <div className="text-xs font-medium text-amber-300/90">Out 3+ weeks — still alive?</div>
@@ -470,6 +516,25 @@ export default function ReportsTab() {
                 ))}
               </div>
             ) : null}
+          </CardContent>
+        </Card>
+
+        {/* ---- speed (v8.0) ---- */}
+        <Card>
+          <CardHeader><CardTitle>Speed · median days</CardTitle></CardHeader>
+          <CardContent className="space-y-2">
+            {speed.map((x) => (
+              <div key={x.label} className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="text-neutral-300">{x.label}</span>
+                {x.r ? (
+                  <span className="shrink-0 tabular-nums">
+                    <span className={x.r.d > x.goal ? "font-semibold text-amber-300" : "font-semibold text-emerald-300"}>{Math.round(x.r.d)}d</span>
+                    <span className="text-neutral-500"> · goal {x.goal}d · {x.r.n} jobs</span>
+                  </span>
+                ) : <span className="text-neutral-500">not enough dates yet</span>}
+              </div>
+            ))}
+            <p className="pt-1 text-xs text-neutral-500">Fast proposals win more work. Fast invoices get paid sooner. Amber = slower than the goal.</p>
           </CardContent>
         </Card>
 

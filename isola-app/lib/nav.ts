@@ -9,7 +9,7 @@ import {
   Receipt, CreditCard, Handshake, BarChart3, ShieldCheck,
   Contact, Mail, Building2, LayoutGrid, Target, Workflow, Star, Sun, Gauge,
   Sparkles, BadgeDollarSign, PhoneCall, CalendarRange, PlugZap, Truck, ClipboardCheck,
-  Settings, FolderCheck, HandCoins, Clock, PenTool, TrendingUp, CalendarCheck,
+  Settings, FolderCheck, HandCoins, Clock, PenTool, TrendingUp, CalendarCheck, Tractor,
   type LucideIcon,
 } from "lucide-react";
 
@@ -82,6 +82,8 @@ export const GROUPS: NavGroup[] = [
         { href: "/money/cashflow", label: "Cash flow", icon: TrendingUp, hidden: true },
         { href: "/money/review", label: "Monthly review", icon: CalendarCheck, hidden: true },
         { href: "/money/pay", label: "My pay", icon: Gauge },
+        // v8.0 (11/30/26): SL1000 — $500 machine charges in, extra payments out, payoff date
+        { href: "/money/machine", label: "Kubota payoff", icon: Tractor },
       ] },
       { key: "tasks", href: "/tasks", label: "Tasks", icon: ListChecks, tabs: [
         { href: "/tasks", label: "Tasks", icon: ListChecks, badge: "tasks" },
@@ -94,8 +96,8 @@ export const GROUPS: NavGroup[] = [
     items: [
       { key: "marketing", href: "/marketing", label: "Marketing", icon: Megaphone, tabs: [
         { href: "/marketing", label: "Overview", icon: Gauge },
-        { href: "/marketing/approvals", label: "Approvals", icon: ShieldCheck, badge: "approvals" },
-        { href: "/marketing/targets", label: "Prospects & targets", icon: Target, badge: "targets" },
+        { href: "/marketing/approvals", label: "Approvals", icon: ShieldCheck, badge: "approvals", hidden: true }, // v8.0: empty, never used
+        { href: "/marketing/targets", label: "Prospects & targets", icon: Target, badge: "targets", hidden: true }, // v8.0: empty, never used
         { href: "/marketing/pipeline", label: "Commercial pipeline", icon: Contact, hidden: true },
         { href: "/marketing/outreach", label: "Campaign studio", icon: Workflow, badge: "outreach" },
         { href: "/marketing/inbox", label: "Inbox", icon: Mail, hidden: true },
@@ -103,7 +105,7 @@ export const GROUPS: NavGroup[] = [
         { href: "/marketing/seo", label: "SEO & competitors", icon: Search },
         { href: "/marketing/local", label: "Local presence", icon: MapPin, hidden: true },
         { href: "/marketing/ai-search", label: "AI search", icon: Sparkles, hidden: true },
-        { href: "/marketing/paid", label: "Paid media & LinkedIn", icon: BadgeDollarSign },
+        { href: "/marketing/paid", label: "Paid media & LinkedIn", icon: BadgeDollarSign, hidden: true }, // v8.0: never used
         { href: "/marketing/calls", label: "Calls & attribution", icon: PhoneCall, hidden: true },
         { href: "/marketing/playbook", label: "Calendar & playbook", icon: CalendarRange, hidden: true },
         { href: "/marketing/integrations", label: "Integrations & audit", icon: PlugZap, hidden: true },
