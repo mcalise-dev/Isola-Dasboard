@@ -74,6 +74,8 @@ export default function PartnerPanel({ job, onChange }: { job: any; onChange?: (
   }
 
   async function approve(it: Item) {
+    // v97: hours/days sent from their dashboard may come without a rate (Mike fills it in)
+    if (it.unit !== "flat" && !(Number(it.rate) > 0)) return showError("Put in the rate first, then approve.");
     const { error } = await sb.from("partner_job_items").update({ status: "approved", updated_at: new Date().toISOString() }).eq("id", it.id);
     if (error) return showError("Couldn't approve: " + error.message);
     setItems((s) => (s ?? []).map((x) => (x.id === it.id ? { ...x, status: "approved" } : x)));

@@ -5,26 +5,44 @@ import { fmtDate } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { readReceipt, type Rcpt } from "@/components/partner/PartnerSubmit";
-import { CalendarDays, Camera, Check, MapPin, Phone, Plus, Receipt, X } from "lucide-react";
+import {
+  ArrowLeft, CalendarDays, Camera, Check, ChevronRight, Clock, Hammer, MapPin, Package, Phone, Truck, Wrench, X,
+} from "lucide-react";
 
-/* v96 "Isola Nature's Frontier Job Dashboard" (Mike 11/30): public page (no login) for a job
-   partner, in the Isola dashboard look. Lists the jobs Isola and the partner are doing together
-   under both logos, and lets them add receipts to a job.
-   public_partner_portal returns only title, address, scope (money stripped), status, work dates
-   and the receipts THEY sent: no job price, costs, split, commissions, notes or other customers.
-   partner_portal_submit is insert-only; a receipt lands as "submitted" and counts on nothing
-   until Mike approves it on the partner tab. */
+/* v96/v97 "Isola Nature's Frontier Job Dashboard" (Mike 11/30): public page (no login) for a job
+   partner, in the Isola dashboard look, under both logos.
+   - Job list: title, address, status, dates, and how many of their entries wait on Mike.
+   - Tap a job: its scope, plus a place to put in their own costs on it: crew hours, machine,
+     truck, materials and other, with a receipt photo (Mike: "the hours of his guys, material
+     purchased, labor, truck, machine").
+   public_partner_portal returns only the job basics and what THEY sent: no job price, Isola costs,
+   Mike's lines, the split or commissions. partner_portal_add is insert-only; each entry lands as
+   "submitted" on Mike's partner tab and counts on nothing until he approves it there. */
 
-type Rec = { date: string | null; what: string; vendor: string | null; amount: number; status: string; photo: boolean };
+type Kind = "labor" | "machine" | "truck" | "material" | "other";
+type Entry = {
+  kind: Kind; date: string | null; what: string | null; vendor: string | null; unit: "hours" | "days" | "flat";
+  qty: number; rate: number; amount: number; status: string; photo: boolean; by: string | null;
+};
 type Job = {
   id: string; job_name: string; location: string | null; scope: string | null; phase: string;
-  start_date: string | null; completed_date: string | null; next_days: string[]; receipts: Rec[];
+  start_date: string | null; completed_date: string | null; next_days: string[]; entries: Entry[];
 };
 type Data = { partner: string; short: string | null; logo: string | null; jobs: Job[] };
 
 const short = (d: string) => fmtDate(d).replace(/^\w+, /, "");
 const money = (n: number) => "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const todayNY = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const n2 = (v: number) => (Number.isInteger(Number(v)) ? String(Number(v)) : String(Number(v)));
+
+const KINDS: { key: Kind; label: string; icon: typeof Clock; what: string; placeholder: string; timed: boolean }[] = [
+  { key: "labor", label: "Crew hours", icon: Clock, what: "Who worked", placeholder: "Names or crew", timed: true },
+  { key: "machine", label: "Machine", icon: Wrench, what: "Which machine", placeholder: "Skid steer, mini ex…", timed: true },
+  { key: "truck", label: "Truck", icon: Truck, what: "Which truck", placeholder: "Dump truck…", timed: true },
+  { key: "material", label: "Materials", icon: Package, what: "What you bought", placeholder: "Stone, pipe, concrete bags…", timed: false },
+  { key: "other", label: "Other", icon: Hammer, what: "What it was", placeholder: "Fuel, dump fees…", timed: false },
+];
+const kindOf = (k: Kind) => KINDS.find((x) => x.key === k) ?? KINDS[4];
 
 const phaseBadge: Record<string, "success" | "solid" | "warning" | "muted" | "default"> = {
   "In progress": "success", Scheduled: "solid", "Awaiting approval": "warning", Complete: "muted",
@@ -32,6 +50,12 @@ const phaseBadge: Record<string, "success" | "solid" | "warning" | "muted" | "de
 const inp =
   "w-full rounded-lg border border-input bg-black/40 px-3 py-2.5 text-[15px] text-white placeholder:text-neutral-500 focus:border-brand focus:outline-none";
 const lbl = "mb-1 block text-xs font-semibold uppercase tracking-wide text-neutral-400";
+
+const when = (j: Job) =>
+  j.completed_date ? `Finished ${short(j.completed_date)}`
+    : j.next_days?.length ? `On site ${j.next_days.map(short).join(", ")}`
+    : j.start_date ? `Starts ${short(j.start_date)}`
+    : "Dates to be set";
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
@@ -42,41 +66,92 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
   );
 }
 
-function ReceiptForm({ token, job, onDone, onCancel }: { token: string; job: Job; onDone: (msg: string) => void; onCancel: () => void }) {
+function EntryForm({ token, job, kind, onDone, onCancel }: {
+  token: string; job: Job; kind: Kind; onDone: (msg: string) => void; onCancel: () => void;
+}) {
   const sb = useMemo(() => createClient(), []);
-  const [f, setF] = useState({ what: "", amount: "", vendor: "", date: todayNY(), name: "" });
+  const k = kindOf(kind);
+  const [f, setF] = useState({
+    what: "", unit: kind === "labor" ? "hours" : "days", qty: "", rate: "", amount: "", vendor: "", date: todayNY(), notes: "", name: "",
+  });
   const [rcpt, setRcpt] = useState<Rcpt>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const set = (key: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [key]: e.target.value });
+  const num = (v: string) => Number(String(v).replace(/[^0-9.]/g, ""));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
-    const amount = Number(String(f.amount).replace(/[^0-9.]/g, ""));
-    if (!f.what.trim()) return setErr("Say what you bought.");
-    if (!(amount > 0)) return setErr("Enter what you paid.");
+    const qty = num(f.qty), rate = num(f.rate), amount = num(f.amount);
+    if (k.timed) {
+      if (!(qty > 0)) return setErr(`Enter how many ${f.unit}.`);
+    } else {
+      if (!f.what.trim()) return setErr("Say what it was for.");
+      if (!(amount > 0)) return setErr("Enter what you paid.");
+    }
     setBusy(true);
-    const { data, error } = await sb.rpc("partner_portal_submit", {
-      p_token: token, p_job_id: job.id, p_amount: amount, p_date: f.date || null, p_vendor: f.vendor,
-      p_what: f.what, p_receipt_b64: rcpt?.b64 ?? null, p_receipt_mime: rcpt?.mime ?? null, p_name: f.name,
+    const { data, error } = await sb.rpc("partner_portal_add", {
+      p_token: token, p_job_id: job.id, p_kind: kind, p_label: f.what,
+      p_unit: k.timed ? f.unit : "flat", p_qty: k.timed ? qty : 1, p_rate: k.timed ? (rate || 0) : amount,
+      p_date: f.date || null, p_vendor: k.timed ? null : f.vendor, p_notes: f.notes,
+      p_receipt_b64: rcpt?.b64 ?? null, p_receipt_mime: rcpt?.mime ?? null, p_name: f.name,
     });
     setBusy(false);
     if (error) return setErr("That didn't go through. Check your signal and try again.");
     if (!(data as any)?.ok) return setErr((data as any)?.error || "That didn't go through.");
     fetch("/api/push/flush", { method: "POST", keepalive: true }).catch(() => {});
-    onDone(`${money(amount)} for ${f.what.trim()} sent to Mike`);
+    onDone(k.timed ? `${n2(qty)} ${f.unit} of ${k.label.toLowerCase()} sent to Mike` : `${money(amount)} for ${f.what.trim()} sent to Mike`);
   }
 
+  const Icon = k.icon;
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl border border-brand/40 bg-black/30 p-4">
+    <form onSubmit={submit} className="space-y-3 rounded-xl border border-brand/40 bg-card p-4">
       <div className="flex items-center justify-between">
-        <div className="text-sm font-semibold text-white">Add a receipt</div>
+        <div className="inline-flex items-center gap-2 text-sm font-semibold text-white"><Icon size={16} className="text-brand" /> Add {k.label.toLowerCase()}</div>
         <button type="button" onClick={onCancel} className="text-neutral-400 hover:text-white" aria-label="Close"><X size={18} /></button>
       </div>
+
+      <div><label className={lbl}>{k.what}</label>
+        <input className={inp} value={f.what} onChange={set("what")} placeholder={k.placeholder} /></div>
+
+      {k.timed ? (
+        <>
+          {kind !== "labor" ? (
+            <div className="grid grid-cols-2 gap-2">
+              {(["hours", "days"] as const).map((u) => (
+                <button key={u} type="button" onClick={() => setF({ ...f, unit: u })}
+                  className={`rounded-lg border px-3 py-2 text-sm font-semibold ${f.unit === u ? "border-brand bg-brand text-neutral-950" : "border-input text-neutral-300"}`}>
+                  By {u === "hours" ? "the hour" : "the day"}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className={lbl}>{f.unit === "hours" ? "Hours" : "Days"}</label>
+              <input className={inp} inputMode="decimal" value={f.qty} onChange={set("qty")} placeholder={f.unit === "hours" ? "8" : "1"} /></div>
+            <div><label className={lbl}>Date</label>
+              <input className={inp} type="date" value={f.date} onChange={set("date")} /></div>
+          </div>
+          <div><label className={lbl}>Your rate per {f.unit === "hours" ? "hour" : "day"} (optional)</label>
+            <input className={inp} inputMode="decimal" value={f.rate} onChange={set("rate")} placeholder="Leave blank and Mike fills it in" /></div>
+        </>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className={lbl}>Amount paid</label>
+              <input className={inp} inputMode="decimal" value={f.amount} onChange={set("amount")} placeholder="$0.00" /></div>
+            <div><label className={lbl}>Date</label>
+              <input className={inp} type="date" value={f.date} onChange={set("date")} /></div>
+          </div>
+          <div><label className={lbl}>Store</label>
+            <input className={inp} value={f.vendor} onChange={set("vendor")} placeholder="Home Depot, supply yard…" /></div>
+        </>
+      )}
+
       <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-white/20 bg-white/[0.03] px-3 py-3 hover:border-brand">
         <Camera size={20} className={rcpt ? "text-emerald-300" : "text-brand"} />
-        <span className="flex-1 text-sm font-semibold text-white">{rcpt ? "Receipt attached" : "Take or choose a photo"}</span>
+        <span className="flex-1 text-sm font-semibold text-white">{rcpt ? "Photo attached" : k.timed ? "Add a photo (timesheet, ticket)" : "Receipt photo"}</span>
         {rcpt ? <Check size={18} className="text-emerald-300" /> : null}
         <input type="file" accept="image/*,application/pdf" className="hidden"
           onChange={async (e) => {
@@ -87,24 +162,36 @@ function ReceiptForm({ token, job, onDone, onCancel }: { token: string; job: Job
             setRcpt(await readReceipt(file));
           }} />
       </label>
-      <div><label className={lbl}>What did you buy</label>
-        <input className={inp} value={f.what} onChange={set("what")} placeholder="Stone, pipe, concrete bags…" /></div>
+
       <div className="grid grid-cols-2 gap-3">
-        <div><label className={lbl}>Amount paid</label>
-          <input className={inp} inputMode="decimal" value={f.amount} onChange={set("amount")} placeholder="$0.00" /></div>
-        <div><label className={lbl}>Date</label>
-          <input className={inp} type="date" value={f.date} onChange={set("date")} /></div>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div><label className={lbl}>Store</label>
-          <input className={inp} value={f.vendor} onChange={set("vendor")} placeholder="Home Depot…" /></div>
+        <div><label className={lbl}>Notes</label>
+          <input className={inp} value={f.notes} onChange={set("notes")} /></div>
         <div><label className={lbl}>Your name</label>
           <input className={inp} value={f.name} onChange={set("name")} /></div>
       </div>
+
       {err ? <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-300">{err}</div> : null}
       <Button type="submit" disabled={busy} className="w-full" size="lg">{busy ? "Sending…" : "Send to Mike"}</Button>
-      <p className="text-center text-xs text-muted-foreground">Mike checks it, then it's paid back to you at cost.</p>
+      <p className="text-center text-xs text-muted-foreground">Mike checks it before it counts.</p>
     </form>
+  );
+}
+
+function EntryRow({ e }: { e: Entry }) {
+  const k = kindOf(e.kind);
+  const Icon = k.icon;
+  const detail = e.unit === "flat"
+    ? money(e.amount)
+    : `${n2(e.qty)} ${e.unit}${Number(e.rate) > 0 ? ` × ${money(e.rate)} = ${money(e.amount)}` : ""}`;
+  return (
+    <li className="flex items-center gap-3 py-2.5 text-sm">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.05]"><Icon size={15} className="text-neutral-300" /></div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-neutral-100">{k.label}{e.what ? ` · ${e.what}` : ""}</div>
+        <div className="text-xs text-muted-foreground">{[e.date ? short(e.date) : null, e.vendor, detail].filter(Boolean).join(" · ")}</div>
+      </div>
+      <Badge variant={e.status === "approved" ? "success" : "warning"}>{e.status === "approved" ? "Approved" : "With Mike"}</Badge>
+    </li>
   );
 }
 
@@ -112,7 +199,8 @@ export default function PartnerPortal({ token }: { token: string }) {
   const sb = useMemo(() => createClient(), []);
   const [data, setData] = useState<Data | null>(null);
   const [dead, setDead] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [adding, setAdding] = useState<Kind | null>(null);
   const [toast, setToast] = useState("");
 
   const load = useCallback(async () => {
@@ -122,9 +210,20 @@ export default function PartnerPortal({ token }: { token: string }) {
   }, [sb, token]);
   useEffect(() => { load(); }, [load]);
 
+  // phone back button closes the job instead of leaving the page
+  useEffect(() => {
+    const onPop = () => { setJobId(null); setAdding(null); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const openJob = (id: string) => { window.history.pushState({ job: id }, ""); setJobId(id); setAdding(null); setToast(""); window.scrollTo(0, 0); };
+  const closeJob = () => { if (window.history.state?.job) window.history.back(); else { setJobId(null); setAdding(null); } };
+
   const jobs = data?.jobs ?? [];
   const name = data?.short || data?.partner || "";
-  const pending = jobs.reduce((n, j) => n + (j.receipts ?? []).filter((r) => r.status === "submitted").length, 0);
+  const pendingOf = (j: Job) => (j.entries ?? []).filter((e) => e.status === "submitted").length;
+  const pending = jobs.reduce((n, j) => n + pendingOf(j), 0);
+  const job = jobs.find((j) => j.id === jobId) ?? null;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -146,13 +245,28 @@ export default function PartnerPortal({ token }: { token: string }) {
           <div className="rounded-xl border border-border bg-card p-6 text-sm font-semibold text-neutral-200">This link isn't working. Call Mike at 508-933-2661.</div>
         ) : !data ? (
           <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Loading…</div>
-        ) : (
+        ) : job ? (
           <>
-            <div className="grid grid-cols-3 gap-3">
-              <Stat label="Jobs" value={jobs.filter((j) => j.phase !== "Complete").length} />
-              <Stat label="In progress" value={jobs.filter((j) => j.phase === "In progress").length} tone="text-emerald-300" />
-              <Stat label="Receipts with Mike" value={pending} tone={pending ? "text-brand" : "text-white"} />
-            </div>
+            <button onClick={closeJob} className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-300 hover:text-white">
+              <ArrowLeft size={16} /> All jobs
+            </button>
+
+            <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="min-w-0 text-xl font-bold leading-snug text-white">{job.job_name}</h2>
+                <Badge variant={phaseBadge[job.phase] ?? "default"} className="shrink-0">{job.phase}</Badge>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-neutral-400">
+                {job.location ? <span className="inline-flex items-center gap-1.5"><MapPin size={14} />{job.location}</span> : null}
+                <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} />{when(job)}</span>
+              </div>
+              {job.scope ? (
+                <div>
+                  <div className={lbl}>Scope</div>
+                  <p className="whitespace-pre-line rounded-lg bg-black/30 px-3 py-2.5 text-sm text-neutral-200">{job.scope}</p>
+                </div>
+              ) : null}
+            </section>
 
             {toast ? (
               <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-300">
@@ -160,58 +274,68 @@ export default function PartnerPortal({ token }: { token: string }) {
               </div>
             ) : null}
 
+            {adding ? (
+              <EntryForm token={token} job={job} kind={adding} onCancel={() => setAdding(null)}
+                onDone={(msg) => { setAdding(null); setToast(msg); load(); }} />
+            ) : (
+              <section>
+                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">Add to this job</div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {KINDS.map((k) => {
+                    const Icon = k.icon;
+                    return (
+                      <button key={k.key} onClick={() => { setAdding(k.key); setToast(""); }}
+                        className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-card px-2 py-3 text-sm font-semibold text-white hover:border-brand">
+                        <Icon size={20} className="text-brand" /> {k.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section className="rounded-xl border border-border bg-card p-4">
+              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-400">What you've sent on this job</div>
+              {(job.entries ?? []).length === 0 ? (
+                <div className="py-2 text-sm text-muted-foreground">Nothing yet. Add your crew hours, machines, trucks and materials above.</div>
+              ) : (
+                <ul className="divide-y divide-border">{job.entries.map((e, i) => <EntryRow key={i} e={e} />)}</ul>
+              )}
+            </section>
+          </>
+        ) : (
+          <>
+            <div className="grid grid-cols-3 gap-3">
+              <Stat label="Jobs" value={jobs.filter((j) => j.phase !== "Complete").length} />
+              <Stat label="In progress" value={jobs.filter((j) => j.phase === "In progress").length} tone="text-emerald-300" />
+              <Stat label="Waiting on Mike" value={pending} tone={pending ? "text-brand" : "text-white"} />
+            </div>
+
             {jobs.length === 0 ? (
               <div className="rounded-xl border border-border bg-card p-6 text-sm text-neutral-300">No open jobs right now.</div>
-            ) : jobs.map((j) => (
-              <section key={j.id} className="overflow-hidden rounded-xl border border-border bg-card">
-                <div className="space-y-3 p-4">
+            ) : jobs.map((j) => {
+              const waiting = pendingOf(j);
+              const sent = (j.entries ?? []).length;
+              return (
+                <button key={j.id} onClick={() => openJob(j.id)}
+                  className="block w-full rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-brand">
                   <div className="flex items-start justify-between gap-3">
                     <h2 className="min-w-0 text-[17px] font-bold leading-snug text-white">{j.job_name}</h2>
                     <Badge variant={phaseBadge[j.phase] ?? "default"} className="shrink-0">{j.phase}</Badge>
                   </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-neutral-400">
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-neutral-400">
                     {j.location ? <span className="inline-flex items-center gap-1.5"><MapPin size={14} />{j.location}</span> : null}
-                    <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} />
-                      {j.completed_date ? `Finished ${short(j.completed_date)}`
-                        : j.next_days?.length ? `On site ${j.next_days.map(short).join(", ")}`
-                        : j.start_date ? `Starts ${short(j.start_date)}`
-                        : "Dates to be set"}
+                    <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} />{when(j)}</span>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-sm">
+                    <span className={waiting ? "font-semibold text-brand" : "text-neutral-400"}>
+                      {sent ? `${sent} sent${waiting ? `, ${waiting} waiting on Mike` : ""}` : "Add hours, machines, trucks and materials"}
                     </span>
+                    <ChevronRight size={18} className="text-neutral-500" />
                   </div>
-                  {j.scope ? <p className="whitespace-pre-line rounded-lg bg-black/30 px-3 py-2.5 text-sm text-neutral-200">{j.scope}</p> : null}
-                </div>
-
-                <div className="border-t border-border bg-black/20 p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">
-                      <Receipt size={14} /> Your receipts
-                    </div>
-                    {open !== j.id ? (
-                      <Button size="sm" onClick={() => { setOpen(j.id); setToast(""); }}><Plus size={14} /> Add receipt</Button>
-                    ) : null}
-                  </div>
-                  {open === j.id ? (
-                    <ReceiptForm token={token} job={j} onCancel={() => setOpen(null)}
-                      onDone={(msg) => { setOpen(null); setToast(msg); load(); }} />
-                  ) : (j.receipts ?? []).length === 0 ? (
-                    <div className="text-sm text-muted-foreground">None yet. Bought something for this job? Add the receipt here.</div>
-                  ) : (
-                    <ul className="divide-y divide-border">
-                      {j.receipts.map((r, i) => (
-                        <li key={i} className="flex items-center gap-3 py-2 text-sm">
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-neutral-100">{r.what}</div>
-                            <div className="text-xs text-muted-foreground">{[r.date ? short(r.date) : null, r.vendor].filter(Boolean).join(" · ")}</div>
-                          </div>
-                          <span className="tabular-nums text-neutral-100">{money(r.amount)}</span>
-                          <Badge variant={r.status === "approved" ? "success" : "warning"}>{r.status === "approved" ? "Approved" : "With Mike"}</Badge>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </section>
-            ))}
+                </button>
+              );
+            })}
           </>
         )}
         <a href="tel:5089332661" className="flex items-center justify-center gap-2 py-2 text-sm text-neutral-400 hover:text-white">
