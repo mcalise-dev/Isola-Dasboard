@@ -19,9 +19,8 @@ import { FileDiff, Receipt, RotateCcw } from "lucide-react";
      deposit  → Booked or later
      midpoint → In progress or later
      balance  → Complete
-   Draws apply when the job's terms spell out a deposit, or when a
-   fixed-price job of $10k+ has no terms set (the 33/33/balance
-   default). Smaller jobs bill on completion and already show under
+   Draws apply only when the job's terms spell out a deposit. Every
+   other job bills when the work is done and already shows under
    "Complete but not invoiced". Approved change orders not yet on an
    invoice are listed too.
 
@@ -75,7 +74,7 @@ export default function ReadyToBill() {
     const total = Number(f?.contract_total || 0);
     if (!(base > 0)) continue;
     const terms = String(job.terms ?? "");
-    const usesDraws = /deposit/i.test(terms) || (!terms.trim() && base >= 10000);
+    const usesDraws = /deposit/i.test(terms); // 11/30/26: only when the terms call for draws — Mike bills when work is done otherwise
     if (!usesDraws) continue;
     const fx = fixedDraws(terms);
     for (const s of STAGES) {
