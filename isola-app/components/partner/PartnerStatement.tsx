@@ -18,7 +18,7 @@ type Data = { partner: { code: string; short_name: string; split_pct: number }; 
 const usd = (n: number) => (n < 0 ? "-$" : "$") + Math.abs(Number(n || 0)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const STAGE: Record<string, string> = { progress: "In progress", booked: "Booked", future: "Future", awaiting: "Quoted", lead: "Lead", complete: "Complete" };
 
-export default function PartnerStatement({ code, reload = 0 }: { code: string; reload?: number }) {
+export default function PartnerStatement({ code, reload = 0, hideTotal = false }: { code: string; reload?: number; hideTotal?: boolean }) {
   const sb = useMemo(() => createClient(), []);
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState(false);
@@ -37,6 +37,12 @@ export default function PartnerStatement({ code, reload = 0 }: { code: string; r
 
   return (
     <section>
+      {hideTotal ? (
+        <div className="space-y-1">
+          {anyEstimate ? <p className="text-xs text-amber-300">Jobs still going are estimates — the split is final at closeout.</p> : null}
+          {d.waiting > 0 ? <p className="text-xs text-amber-300">{usd(d.waiting)} in entries waiting for your OK — not counted yet.</p> : null}
+        </div>
+      ) : (
       <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
         <div className="text-[11px] font-bold uppercase tracking-widest text-neutral-400">Running tab: you owe {name}</div>
         <div className="mt-1 text-4xl font-extrabold tabular-nums text-white">{usd(d.net)}</div>
@@ -44,8 +50,9 @@ export default function PartnerStatement({ code, reload = 0 }: { code: string; r
         {anyEstimate ? <p className="mt-2 text-xs text-amber-300">Jobs still going are estimates — the split is final at closeout.</p> : null}
         {d.waiting > 0 ? <p className="mt-1 text-xs text-amber-300">{usd(d.waiting)} in receipts waiting for your OK — not counted yet.</p> : null}
       </div>
+      )}
 
-      <h2 className="mt-5 text-[11px] font-bold uppercase tracking-widest text-neutral-400">By job</h2>
+      <h2 className="mt-5 text-[11px] font-bold uppercase tracking-widest text-neutral-400">By job{hideTotal ? " (what each one comes to)" : ""}</h2>
       <div className="mt-2 space-y-3">
         {open.length === 0 ? <div className="rounded-xl border border-white/10 p-4 text-sm text-neutral-400">Nothing open right now. Put {name} on a job (Edit job → Partner) and it shows up here.</div>
           : open.map((j) => <JobCard key={j.id} j={j} code={code} name={name} />)}

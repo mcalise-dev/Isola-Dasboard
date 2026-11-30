@@ -12,6 +12,7 @@ import { Check, Copy, Eye, Link2, Receipt, Trash2 } from "lucide-react";
 import { partnerInfo } from "@/lib/partners";
 import PartnerBrand from "@/components/partner/PartnerBrand";
 import PartnerStatement from "@/components/partner/PartnerStatement";
+import PartnerLedger from "@/components/partner/PartnerLedger";
 
 /* v95 Partner tab (Nature's Frontier…), set up like the THM tab:
    co-brand, running tab job by job, their receipt link, and receipts waiting for Mike's OK.
@@ -30,7 +31,7 @@ export default function PartnerTab({ code }: { code: string }) {
     setErr(null);
     try {
       const [it, lk, pt] = await withTimeout(Promise.all([
-        supabase.from("partner_job_items").select("id,job_id,label,vendor,amount,entry_date,submitted_by,receipt_mime,jobs(id,job_name,customer)")
+        supabase.from("partner_job_items").select("id,job_id,kind,category,label,vendor,unit,qty,rate,amount,entry_date,submitted_by,receipt_mime,jobs(id,job_name,customer)")
           .eq("partner", code).eq("status", "submitted").order("created_at"),
         supabase.from("partner_submit_links").select("token").eq("partner", code).eq("active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
         supabase.from("partner_portal_links").select("token").eq("partner", code).eq("active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
@@ -47,9 +48,16 @@ export default function PartnerTab({ code }: { code: string }) {
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [code]);
 
   // their receipts land as "submitted" — nothing counts until Mike approves
-  async function approve(id: string) {
+  const [rates, setRates] = useState<Record<string, string>>({});
+  const rateOf = (it: any) => Number(String(rates[it.id] ?? (Number(it.rate) > 0 ? it.rate : "")).replace(/[^0-9.]/g, "")) || 0;
+  async function approve(it: any) {
+    const id = it.id;
+    // v97: hours/days sent from their dashboard may come without a rate; Mike fills it in here
+    const timed = it.unit && it.unit !== "flat";
+    const rate = timed ? rateOf(it) : Number(it.rate);
+    if (timed && !(rate > 0)) return showError("Put in the rate first, then approve.");
     setBusy(id);
-    const { error } = await supabase.from("partner_job_items").update({ status: "approved", updated_at: new Date().toISOString() }).eq("id", id);
+    const { error } = await supabase.from("partner_job_items").update({ status: "approved", ...(timed ? { rate } : {}), updated_at: new Date().toISOString() }).eq("id", id);
     setBusy("");
     if (error) return showError("Couldn't approve: " + error.message);
     showToast("Approved — it's on the tab");
@@ -111,7 +119,9 @@ export default function PartnerTab({ code }: { code: string }) {
       {header}
       <PartnerBrand p={p} />
 
-      <PartnerStatement code={code} reload={tick} />
+      <PartnerLedger code={code} name={p.short} reload={tick} />
+
+      <PartnerStatement code={code} reload={tick} hideTotal />
 
       <Card className="p-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -145,20 +155,31 @@ export default function PartnerTab({ code }: { code: string }) {
 
       {pending.length ? (
         <section>
-          <SectionTitle>Receipts from {p.short} — approve to put them on the tab</SectionTitle>
+          <SectionTitle>From {p.short}: approve to put them on the tab</SectionTitle>
           <Card className="overflow-hidden">
             {pending.map((it) => (
               <div key={it.id} className="flex flex-wrap items-center gap-3 border-b border-border bg-amber-500/[0.05] px-4 py-3 last:border-0">
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-white">{it.label || "Materials"}</div>
+                  <div className="text-sm font-semibold text-white">{it.unit && it.unit !== "flat" ? ({ labor: "Crew hours", machine: "Machine", truck: "Truck" } as any)[it.kind] ?? "Entry" : "Materials"}{it.label ? ` · ${it.label}` : ""}</div>
                   <div className="text-xs text-neutral-400">
                     {[it.jobs?.job_name || it.jobs?.customer, it.vendor, it.entry_date ? fmtDate(it.entry_date) : null, it.submitted_by ? "from " + it.submitted_by : null].filter(Boolean).join(" · ")}
                   </div>
                 </div>
-                <div className="text-sm font-bold tabular-nums text-emerald-300">{money(Number(it.amount))}</div>
+                {it.unit && it.unit !== "flat" ? (
+                  <div className="flex items-center gap-1.5 text-sm text-neutral-300">
+                    <span className="tabular-nums">{Number(it.qty)} {it.unit} ×</span>
+                    <input inputMode="decimal" placeholder={`$/${it.unit === "hours" ? "hr" : "day"}`}
+                      value={rates[it.id] ?? (Number(it.rate) > 0 ? String(it.rate) : "")}
+                      onChange={(e) => setRates((m) => ({ ...m, [it.id]: e.target.value }))}
+                      className="h-9 w-20 rounded-md border border-input bg-black/40 px-2 text-sm text-white" />
+                    <span className="font-bold tabular-nums text-emerald-300">= {money(Math.round(Number(it.qty) * rateOf(it) * 100) / 100)}</span>
+                  </div>
+                ) : (
+                  <div className="text-sm font-bold tabular-nums text-emerald-300">{money(Number(it.amount))}</div>
+                )}
                 <div className="flex gap-1.5">
                   {it.receipt_mime ? <Button size="sm" variant="outline" onClick={() => viewReceipt(it.id)}><Receipt size={14} /> Receipt</Button> : null}
-                  <Button size="sm" disabled={busy === it.id} onClick={() => approve(it.id)}><Check size={14} /> Approve</Button>
+                  <Button size="sm" disabled={busy === it.id} onClick={() => approve(it)}><Check size={14} /> Approve</Button>
                   <Button size="icon" variant="ghost" className="h-9 w-9" disabled={busy === it.id} onClick={() => reject(it.id)} aria-label="Remove"><Trash2 size={15} /></Button>
                 </div>
               </div>

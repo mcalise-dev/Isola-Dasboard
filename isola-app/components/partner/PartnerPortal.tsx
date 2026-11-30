@@ -5,6 +5,8 @@ import { fmtDate } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { readReceipt, type Rcpt } from "@/components/partner/PartnerSubmit";
+import { LedgerView, SAMPLE_LEDGER, type Ledger } from "@/components/partner/PartnerLedger";
+import { isTestCopy } from "@/lib/testCopy";
 import {
   ArrowLeft, CalendarDays, Camera, Check, ChevronRight, Clock, Hammer, MapPin, Package, Phone, Truck, Wrench, X,
 } from "lucide-react";
@@ -28,7 +30,7 @@ type Job = {
   id: string; job_name: string; location: string | null; scope: string | null; phase: string;
   start_date: string | null; completed_date: string | null; next_days: string[]; entries: Entry[];
 };
-type Data = { partner: string; short: string | null; logo: string | null; jobs: Job[] };
+type Data = { partner: string; short: string | null; logo: string | null; jobs: Job[]; ledger?: Ledger | null };
 
 const short = (d: string) => fmtDate(d).replace(/^\w+, /, "");
 const money = (n: number) => "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -42,14 +44,6 @@ const KINDS: { key: Kind; label: string; icon: typeof Clock; what: string; place
   { key: "material", label: "Materials", icon: Package, what: "What you bought", placeholder: "Stone, pipe, concrete bags…", timed: false },
   { key: "other", label: "Other", icon: Hammer, what: "What it was", placeholder: "Fuel, dump fees…", timed: false },
 ];
-/* Test copy (Mike 11/30: "preview link first"): on a Vercel preview build (never on app.isola-ri.com)
-   the page reads the real jobs but saves nothing. What you add shows on screen only. */
-const isTestCopy = () => {
-  if (process.env.NEXT_PUBLIC_VERCEL_ENV === "preview") return true;
-  if (typeof window === "undefined") return false;
-  const h = window.location.hostname;
-  return h.endsWith(".vercel.app") && h !== "isola-dashboard.vercel.app" && !h.startsWith("isola-dashboard-git-main");
-};
 const kindOf = (k: Kind) => KINDS.find((x) => x.key === k) ?? KINDS[4];
 
 const phaseBadge: Record<string, "success" | "solid" | "warning" | "muted" | "default"> = {
@@ -346,6 +340,16 @@ export default function PartnerPortal({ token }: { token: string }) {
               <Stat label="In progress" value={jobs.filter((j) => j.phase === "In progress").length} tone="text-emerald-300" />
               <Stat label="Waiting on Mike" value={pending} tone={pending ? "text-brand" : "text-white"} />
             </div>
+
+            {/* v98: balance with Isola, read-only (finished jobs and payments with dates; no prices) */}
+            {data.ledger || test ? (
+              <section>
+                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">
+                  Balance with Isola{!data.ledger && test ? " (sample numbers on the test copy)" : ""}
+                </div>
+                <LedgerView ledger={data.ledger ?? SAMPLE_LEDGER} name={name} you />
+              </section>
+            ) : null}
 
             {jobs.length === 0 ? (
               <div className="rounded-xl border border-border bg-card p-6 text-sm text-neutral-300">No open jobs right now.</div>
