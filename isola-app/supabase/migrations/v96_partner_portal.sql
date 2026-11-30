@@ -19,6 +19,10 @@ drop policy if exists owner_only on public.partner_portal_links;
 create policy owner_only on public.partner_portal_links for all to authenticated
   using ((select public.is_owner())) with check ((select public.is_owner()));
 
+-- What the partner sees as the job's scope, kept apart from scope_of_work (which the customer's
+-- proposal and SiteLine pages show), so a partner-side wording never changes a customer page.
+alter table public.jobs add column if not exists partner_scope text;
+
 create or replace function public.public_partner_portal(p_token text)
 returns jsonb language plpgsql security definer set search_path to 'public' as $$
 declare v_partner text; v_name text; v_short text; d date := (now() at time zone 'America/New_York')::date;
@@ -41,7 +45,7 @@ begin
           'id', j.id,
           'job_name', public.crew_strip_money(coalesce(nullif(btrim(j.job_name), ''), j.location, 'Project')),
           'location', j.location,
-          'scope', nullif(btrim(public.crew_strip_money(coalesce(j.scope_of_work, ''))), ''),
+          'scope', nullif(btrim(public.crew_strip_money(coalesce(nullif(btrim(j.partner_scope), ''), j.scope_of_work, ''))), ''),
           'phase', case j.status when 'complete' then 'Complete' when 'progress' then 'In progress'
                      when 'booked' then 'Scheduled' when 'future' then 'Scheduled' when 'awaiting' then 'Awaiting approval'
                      else 'Planning' end,
