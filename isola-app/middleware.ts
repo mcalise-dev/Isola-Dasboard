@@ -10,7 +10,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from "./lib/supabase/client";
 // (/siteline + /api/siteline/, server-secret issued, token-read), Tyler's THM materials link
 // (/thm-submit/, token-checked insert-only RPC), and the push
 // delivery routes (they protect themselves with a server secret).
-const PUBLIC_PREFIXES = ["/p/", "/clock", "/cal/", "/vendor-submit", "/punch/", "/site/", "/portal/", "/siteline", "/thm-submit/", "/partner-submit/", "/api/push/", "/api/siteline/"];
+const PUBLIC_PREFIXES = ["/p/", "/clock", "/cal/", "/vendor-submit", "/punch/", "/site/", "/portal/", "/siteline", "/thm-submit/", "/partner-submit/", "/partner-portal/", "/api/push/", "/api/siteline/"];
 const isPublic = (path: string) =>
   PUBLIC_PREFIXES.some((p) => path === p.replace(/\/$/, "") || path.startsWith(p));
 

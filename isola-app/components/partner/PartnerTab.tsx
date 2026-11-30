@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { showError, showToast } from "@/components/Toaster";
 import { copyText } from "@/components/Dialogs";
 import { PageHeader, SectionTitle, ListSkeleton, LoadError } from "@/components/ui/bits";
-import { Check, Copy, Link2, Receipt, Trash2 } from "lucide-react";
+import { Check, Copy, Eye, Link2, Receipt, Trash2 } from "lucide-react";
 import { partnerInfo } from "@/lib/partners";
 import PartnerBrand from "@/components/partner/PartnerBrand";
 import PartnerStatement from "@/components/partner/PartnerStatement";
@@ -22,20 +22,23 @@ export default function PartnerTab({ code }: { code: string }) {
   const [pending, setPending] = useState<any[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
+  const [portal, setPortal] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
   const [tick, setTick] = useState(0);
 
   async function load() {
     setErr(null);
     try {
-      const [it, lk] = await withTimeout(Promise.all([
+      const [it, lk, pt] = await withTimeout(Promise.all([
         supabase.from("partner_job_items").select("id,job_id,label,vendor,amount,entry_date,submitted_by,receipt_mime,jobs(id,job_name,customer)")
           .eq("partner", code).eq("status", "submitted").order("created_at"),
         supabase.from("partner_submit_links").select("token").eq("partner", code).eq("active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("partner_portal_links").select("token").eq("partner", code).eq("active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       ]));
       if (it.error) throw new Error(it.error.message);
       setPending(it.data ?? []);
       setLink(lk.data?.token ?? null);
+      setPortal(pt.data?.token ?? null);
       setTick((t) => t + 1);
     } catch (e: any) {
       setErr(e?.message === "timeout" ? "No response — check your signal." : e?.message ?? String(e));
@@ -77,6 +80,25 @@ export default function PartnerTab({ code }: { code: string }) {
     copyText(`${window.location.origin}/partner-submit/${token}`, "New link copied");
   }
 
+  // v96: their portal link: the jobs on this tab, no prices
+  async function newPortal() {
+    if (portal && !confirm(`Make a new portal link? The old one ${p.short} has will stop working.`)) return;
+    const a = new Uint8Array(12); crypto.getRandomValues(a);
+    const token = Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
+    if (portal) await supabase.from("partner_portal_links").update({ active: false }).eq("token", portal);
+    const { error } = await supabase.from("partner_portal_links").insert({ token, partner: code, label: p.short });
+    if (error) return showError("Couldn't make the link: " + error.message);
+    setPortal(token);
+    copyText(`${window.location.origin}/partner-portal/${token}`, "Portal link copied");
+  }
+  async function stopPortal() {
+    if (!portal || !confirm(`Turn off ${p.short}'s portal link?`)) return;
+    const { error } = await supabase.from("partner_portal_links").update({ active: false }).eq("token", portal);
+    if (error) return showError("Couldn't turn it off: " + error.message);
+    setPortal(null);
+    showToast("Portal link turned off");
+  }
+
   const header = (
     <PageHeader title={`${p.short} tab`} sub={`What you owe ${p.name}, job by job: their labor, equipment and their half of the net`} />
   );
@@ -90,6 +112,22 @@ export default function PartnerTab({ code }: { code: string }) {
       <PartnerBrand p={p} />
 
       <PartnerStatement code={code} reload={tick} />
+
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Eye size={18} className="shrink-0 text-neutral-400" />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-white">{p.short}'s portal link</div>
+            <div className="text-xs text-neutral-400">Shows them the jobs on this tab under both logos: title, address, scope, status and dates. No prices, costs or split.</div>
+          </div>
+          {portal ? (<>
+            <Button size="sm" onClick={() => copyText(`${window.location.origin}/partner-portal/${portal}`, "Portal link copied")}><Copy size={14} /> Copy link</Button>
+            <Button size="sm" variant="outline" onClick={() => window.open(`/partner-portal/${portal}`, "_blank")}>Preview</Button>
+            <Button size="sm" variant="ghost" onClick={stopPortal}>Turn off</Button>
+          </>) : null}
+          <Button size="sm" variant="ghost" onClick={newPortal}>{portal ? "New link" : "Make link"}</Button>
+        </div>
+      </Card>
 
       <Card className="p-4">
         <div className="flex flex-wrap items-center gap-3">
