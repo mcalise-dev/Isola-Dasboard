@@ -38,6 +38,7 @@ begin
                       when 'lead' then 3 when 'complete' then 4 else 3 end as rank,
         coalesce(j.start_date, j.created_at::date) as sort_date,
         jsonb_build_object(
+          'id', j.id,
           'job_name', public.crew_strip_money(coalesce(nullif(btrim(j.job_name), ''), j.location, 'Project')),
           'location', j.location,
           'scope', nullif(btrim(public.crew_strip_money(coalesce(j.scope_of_work, ''))), ''),
@@ -51,7 +52,14 @@ begin
             coalesce((select jsonb_agg(y.entry_date order by y.entry_date) from (
               select distinct e.entry_date from schedule_entries e
                where e.job_id = j.id and e.entry_date >= d and coalesce(e.label, '') !~* 'invoice'
-               order by e.entry_date limit 10) y), '[]'::jsonb) end
+               order by e.entry_date limit 10) y), '[]'::jsonb) end,
+          -- only the receipts THEY sent on this job (their own amounts), so they can see what Mike has
+          'receipts', coalesce((select jsonb_agg(jsonb_build_object(
+                'date', i.entry_date, 'what', i.label, 'vendor', i.vendor, 'amount', i.amount,
+                'status', i.status, 'photo', i.receipt_b64 is not null)
+                order by i.entry_date desc, i.created_at desc)
+              from partner_job_items i
+             where i.job_id = j.id and i.partner = v_partner and i.category = 'material'), '[]'::jsonb)
         ) as p
       from jobs j
       where j.partner = v_partner
@@ -63,3 +71,57 @@ begin
 end $$;
 revoke all on function public.public_partner_portal(text) from public;
 grant execute on function public.public_partner_portal(text) to anon, authenticated;
+
+-- Receipts from the portal (Mike 11/30: "allow him to also upload any receipts ... to the job").
+-- Same as the v95 receipt link: insert-only, lands as "submitted" and counts on nothing until
+-- Mike approves it on the partner tab. Only for a job this portal shows.
+create or replace function public.partner_portal_submit(p_token text, p_job_id uuid, p_amount numeric, p_date date,
+  p_vendor text, p_what text, p_receipt_b64 text, p_receipt_mime text, p_name text)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare v_id uuid; v_partner text; v_name text;
+begin
+  select l.partner, p.short_name into v_partner, v_name
+    from partner_portal_links l join partners p on p.code = l.partner
+   where l.token = p_token and l.active and p.active;
+  if v_partner is null then
+    return jsonb_build_object('ok', false, 'error', 'This link is no longer active.');
+  end if;
+  if not exists (select 1 from jobs j where j.id = p_job_id and j.partner = v_partner
+                   and coalesce(j.contract_holder, 'isola') = 'isola' and coalesce(j.status, '') <> 'lost') then
+    return jsonb_build_object('ok', false, 'error', 'That job is not on this dashboard.');
+  end if;
+  if p_amount is null or p_amount <= 0 or p_amount > 100000 then
+    return jsonb_build_object('ok', false, 'error', 'Enter the amount you paid.');
+  end if;
+  if coalesce(trim(p_what), '') = '' then
+    return jsonb_build_object('ok', false, 'error', 'Say what you bought.');
+  end if;
+  if length(coalesce(p_receipt_b64, '')) > 14000000 then
+    return jsonb_build_object('ok', false, 'error', 'Receipt photo is too large (10 MB max).');
+  end if;
+
+  insert into partner_job_items (partner, job_id, kind, category, label, unit, qty, rate, entry_date, vendor,
+                                 receipt_b64, receipt_mime, status, submitted_by, sort)
+  values (v_partner, p_job_id, 'other', 'material', left(trim(p_what), 200), 'flat', 1, round(p_amount, 2),
+          coalesce(p_date, (now() at time zone 'America/New_York')::date),
+          nullif(left(trim(coalesce(p_vendor, '')), 120), ''), nullif(p_receipt_b64, ''), nullif(p_receipt_mime, ''),
+          'submitted', coalesce(nullif(left(trim(coalesce(p_name, '')), 60), ''), v_name), 999)
+  returning id into v_id;
+
+  if to_regclass('public.notifications') is not null then
+    begin
+      execute 'insert into notifications (kind, title, body, url, dedupe_key) values ($1, $2, $3, $4, $5) on conflict (dedupe_key) do nothing'
+        using 'partner_material', v_name || ' receipt to approve',
+              left(trim(p_what), 80) || ' · $' || to_char(round(p_amount, 2), 'FM999,999,990.00'),
+              '/' || lower(v_partner), 'partner_material:' || v_id;
+    exception when others then null;
+    end;
+  end if;
+
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.partner_portal_submit(text, uuid, numeric, date, text, text, text, text, text) from public;
+grant execute on function public.partner_portal_submit(text, uuid, numeric, date, text, text, text, text, text) to anon, authenticated;
+
+-- Mike 11/30: new Isola × Nature's Frontier "Partnership Dashboard" logo for the tab and their dashboard
+update public.partners set logo = '/nf-isola-partnership.png' where code = 'NF';

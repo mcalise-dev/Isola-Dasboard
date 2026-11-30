@@ -6,7 +6,7 @@ export default function PartnerBrand({ p, className = "" }: { p: PartnerInfo; cl
   return (
     <div className={`flex justify-center ${className}`}>
       <Image src={p.brand} alt={`Isola Excavation & Design × ${p.name}`} width={1000} height={417} priority
-        className="h-auto w-full max-w-[420px]" />
+        className="h-auto w-full max-w-[420px] rounded-xl" />
     </div>
   );
 }

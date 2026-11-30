@@ -118,7 +118,7 @@ export default function PartnerTab({ code }: { code: string }) {
           <Eye size={18} className="shrink-0 text-neutral-400" />
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold text-white">Isola {p.short} Job Dashboard</div>
-            <div className="text-xs text-neutral-400">The link you send {p.short}. It shows them the jobs on this tab under both logos: title, address, scope, status and dates. No prices, costs or split.</div>
+            <div className="text-xs text-neutral-400">The link you send {p.short}. It shows them the jobs on this tab under both logos: title, address, scope, status and dates, and lets them add receipts to a job for you to approve. No prices, costs or split.</div>
           </div>
           {portal ? (<>
             <Button size="sm" onClick={() => copyText(`${window.location.origin}/partner-portal/${portal}`, "Portal link copied")}><Copy size={14} /> Copy link</Button>

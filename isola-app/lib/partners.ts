@@ -12,7 +12,7 @@ export type PartnerInfo = {
 };
 
 export const PARTNERS: PartnerInfo[] = [
-  { code: "NF", name: "Nature's Frontier Landscaping", short: "Nature's Frontier", route: "/nf", brand: "/nf-isola.png", section: "nf" },
+  { code: "NF", name: "Nature's Frontier Landscaping", short: "Nature's Frontier", route: "/nf", brand: "/nf-isola-partnership.png", section: "nf" },
 ];
 
 export const partnerInfo = (code: string | null | undefined) => PARTNERS.find((p) => p.code === code) ?? null;
