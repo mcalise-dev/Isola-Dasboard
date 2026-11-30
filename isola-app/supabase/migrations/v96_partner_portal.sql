@@ -1,5 +1,5 @@
 -- v96 (11/30/26): a portal link for a job partner (Nature's Frontier), so Mike can text them one
--- link that shows the jobs Isola and the partner are doing together (the jobs on the partner's tab).
+-- link ("Isola Nature's Frontier Job Dashboard", Mike 11/30) that shows the jobs Isola and the partner are doing together (the jobs on the partner's tab).
 -- Shows only: job title, address, scope (money stripped), status and work dates.
 -- Never shows: job price, costs, the split, commissions, notes, customer contacts, proposals,
 -- invoices, or any other customer's jobs. It does NOT use the customer SiteLine pages, which
@@ -21,9 +21,9 @@ create policy owner_only on public.partner_portal_links for all to authenticated
 
 create or replace function public.public_partner_portal(p_token text)
 returns jsonb language plpgsql security definer set search_path to 'public' as $$
-declare v_partner text; v_name text; d date := (now() at time zone 'America/New_York')::date;
+declare v_partner text; v_name text; v_short text; d date := (now() at time zone 'America/New_York')::date;
 begin
-  select l.partner, p.name into v_partner, v_name
+  select l.partner, p.name, p.short_name into v_partner, v_name, v_short
     from partner_portal_links l join partners p on p.code = l.partner
    where l.token = p_token and l.active and p.active;
   if v_partner is null then
@@ -31,7 +31,7 @@ begin
   end if;
   update partner_portal_links set last_viewed_at = now(), view_count = view_count + 1 where token = p_token;
 
-  return jsonb_build_object('ok', true, 'partner', v_name, 'logo', (select logo from partners where code = v_partner),
+  return jsonb_build_object('ok', true, 'partner', v_name, 'short', v_short, 'logo', (select logo from partners where code = v_partner),
     'jobs', coalesce((select jsonb_agg(x.p order by x.rank, x.sort_date nulls last) from (
       select
         case j.status when 'progress' then 0 when 'booked' then 1 when 'future' then 1 when 'awaiting' then 2

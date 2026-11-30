@@ -23,7 +23,7 @@ const phaseCls: Record<string, string> = {
 
 export default function PartnerPortal({ token }: { token: string }) {
   const sb = useMemo(() => createClient(), []);
-  const [data, setData] = useState<{ partner: string; logo: string | null; jobs: Job[] } | null>(null);
+  const [data, setData] = useState<{ partner: string; short: string | null; logo: string | null; jobs: Job[] } | null>(null);
   const [dead, setDead] = useState(false);
 
   useEffect(() => {
@@ -51,8 +51,8 @@ export default function PartnerPortal({ token }: { token: string }) {
         ) : (
           <>
             <div>
-              <h1 className="text-xl font-bold">Our jobs together</h1>
-              <p className="text-sm text-neutral-600">Isola and {data.partner}</p>
+              {/* name Mike gave it (11/30): "Isola Nature's Frontier job dashboard" */}
+              <h1 className="text-xl font-bold">Isola {data.short || data.partner} Job Dashboard</h1>
             </div>
             {data.jobs.length === 0 ? (
               <div className="rounded-xl bg-white p-6 text-sm text-neutral-700 shadow-sm">No open jobs right now.</div>
