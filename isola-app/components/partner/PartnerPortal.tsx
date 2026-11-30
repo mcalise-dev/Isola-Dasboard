@@ -42,6 +42,14 @@ const KINDS: { key: Kind; label: string; icon: typeof Clock; what: string; place
   { key: "material", label: "Materials", icon: Package, what: "What you bought", placeholder: "Stone, pipe, concrete bags…", timed: false },
   { key: "other", label: "Other", icon: Hammer, what: "What it was", placeholder: "Fuel, dump fees…", timed: false },
 ];
+/* Test copy (Mike 11/30: "preview link first"): on a Vercel preview build (never on app.isola-ri.com)
+   the page reads the real jobs but saves nothing. What you add shows on screen only. */
+const isTestCopy = () => {
+  if (process.env.NEXT_PUBLIC_VERCEL_ENV === "preview") return true;
+  if (typeof window === "undefined") return false;
+  const h = window.location.hostname;
+  return h.endsWith(".vercel.app") && h !== "isola-dashboard.vercel.app" && !h.startsWith("isola-dashboard-git-main");
+};
 const kindOf = (k: Kind) => KINDS.find((x) => x.key === k) ?? KINDS[4];
 
 const phaseBadge: Record<string, "success" | "solid" | "warning" | "muted" | "default"> = {
@@ -66,8 +74,9 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
   );
 }
 
-function EntryForm({ token, job, kind, onDone, onCancel }: {
+function EntryForm({ token, job, kind, onDone, onCancel, onLocal }: {
   token: string; job: Job; kind: Kind; onDone: (msg: string) => void; onCancel: () => void;
+  onLocal?: (e: Entry) => void;
 }) {
   const sb = useMemo(() => createClient(), []);
   const k = kindOf(kind);
@@ -90,6 +99,16 @@ function EntryForm({ token, job, kind, onDone, onCancel }: {
       if (!f.what.trim()) return setErr("Say what it was for.");
       if (!(amount > 0)) return setErr("Enter what you paid.");
     }
+    const msg = k.timed ? `${n2(qty)} ${f.unit} of ${k.label.toLowerCase()} sent to Mike` : `${money(amount)} for ${f.what.trim()} sent to Mike`;
+    if (onLocal) {
+      const r = k.timed ? (rate || 0) : amount;
+      onLocal({
+        kind, date: f.date || todayNY(), what: f.what.trim() || null, vendor: k.timed ? null : f.vendor.trim() || null,
+        unit: k.timed ? (f.unit as "hours" | "days") : "flat", qty: k.timed ? qty : 1, rate: r,
+        amount: Math.round((k.timed ? qty : 1) * r * 100) / 100, status: "submitted", photo: !!rcpt, by: f.name.trim() || null,
+      });
+      return onDone(msg + " (test copy, not saved)");
+    }
     setBusy(true);
     const { data, error } = await sb.rpc("partner_portal_add", {
       p_token: token, p_job_id: job.id, p_kind: kind, p_label: f.what,
@@ -101,7 +120,7 @@ function EntryForm({ token, job, kind, onDone, onCancel }: {
     if (error) return setErr("That didn't go through. Check your signal and try again.");
     if (!(data as any)?.ok) return setErr((data as any)?.error || "That didn't go through.");
     fetch("/api/push/flush", { method: "POST", keepalive: true }).catch(() => {});
-    onDone(k.timed ? `${n2(qty)} ${f.unit} of ${k.label.toLowerCase()} sent to Mike` : `${money(amount)} for ${f.what.trim()} sent to Mike`);
+    onDone(msg);
   }
 
   const Icon = k.icon;
@@ -202,11 +221,22 @@ export default function PartnerPortal({ token }: { token: string }) {
   const [jobId, setJobId] = useState<string | null>(null);
   const [adding, setAdding] = useState<Kind | null>(null);
   const [toast, setToast] = useState("");
+  const [test, setTest] = useState(false);
+  const [local, setLocal] = useState<Record<string, Entry[]>>({});
+  useEffect(() => { setTest(isTestCopy()); }, []);
 
   const load = useCallback(async () => {
     const { data, error } = await sb.rpc("public_partner_portal", { p_token: token });
     if (error || !(data as any)?.ok) return setDead(true);
-    setData(data as any);
+    const d = data as any;
+    // the live database may still send "receipts" (before v97); show them as material entries
+    d.jobs = (d.jobs ?? []).map((j: any) => ({
+      ...j,
+      entries: j.entries ?? (j.receipts ?? []).map((r: any) => ({
+        kind: "material", unit: "flat", qty: 1, rate: r.amount, by: null, ...r,
+      })),
+    }));
+    setData(d);
   }, [sb, token]);
   useEffect(() => { load(); }, [load]);
 
@@ -219,7 +249,7 @@ export default function PartnerPortal({ token }: { token: string }) {
   const openJob = (id: string) => { window.history.pushState({ job: id }, ""); setJobId(id); setAdding(null); setToast(""); window.scrollTo(0, 0); };
   const closeJob = () => { if (window.history.state?.job) window.history.back(); else { setJobId(null); setAdding(null); } };
 
-  const jobs = data?.jobs ?? [];
+  const jobs = (data?.jobs ?? []).map((j) => (local[j.id] ? { ...j, entries: [...local[j.id], ...(j.entries ?? [])] } : j));
   const name = data?.short || data?.partner || "";
   const pendingOf = (j: Job) => (j.entries ?? []).filter((e) => e.status === "submitted").length;
   const pending = jobs.reduce((n, j) => n + pendingOf(j), 0);
@@ -241,6 +271,11 @@ export default function PartnerPortal({ token }: { token: string }) {
       </header>
 
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-5">
+        {test ? (
+          <div className="rounded-xl border border-brand/50 bg-brand/10 px-4 py-3 text-sm font-semibold text-brand">
+            Test copy for Mike. Nothing you add here is saved or sent.
+          </div>
+        ) : null}
         {dead ? (
           <div className="rounded-xl border border-border bg-card p-6 text-sm font-semibold text-neutral-200">This link isn't working. Call Mike at 508-933-2661.</div>
         ) : !data ? (
@@ -276,7 +311,8 @@ export default function PartnerPortal({ token }: { token: string }) {
 
             {adding ? (
               <EntryForm token={token} job={job} kind={adding} onCancel={() => setAdding(null)}
-                onDone={(msg) => { setAdding(null); setToast(msg); load(); }} />
+                onLocal={test ? (e) => setLocal((m) => ({ ...m, [job.id]: [e, ...(m[job.id] ?? [])] })) : undefined}
+                onDone={(msg) => { setAdding(null); setToast(msg); if (!test) load(); }} />
             ) : (
               <section>
                 <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">Add to this job</div>
