@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/bits";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger, PopoverClose } from "@/components/ui/popover";
-import { useAttention } from "@/lib/attention";
+import { useAttention, dismissAlerts } from "@/lib/attention";
+import { showError, showToast } from "@/components/Toaster";
 import { logout } from "@/app/login/actions";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -45,7 +46,14 @@ function BackButton() {
 export default function TopBar() {
   const a = useAttention();
   const router = useRouter();
-  const n = a ? a.items.filter((i) => i.level !== "low").length : 0;
+  const n = a ? a.alerts.filter((i) => i.level !== "low").length : 0;
+  const clearAll = () => {
+    if (!a?.alerts.length) return;
+    const count = a.alerts.length;
+    dismissAlerts(a.alerts)
+      .then(() => showToast(`Cleared ${count} alert${count === 1 ? "" : "s"}`))
+      .catch((e) => showError("Couldn't clear alerts: " + (e?.message ?? e)));
+  };
   return (
     <header className="sticky top-0 z-40 border-b-2 border-brand bg-background/90 backdrop-blur-md pt-[env(safe-area-inset-top)]">
       <div className="flex h-14 items-center gap-2 px-2 md:gap-3 md:px-4">
@@ -85,12 +93,15 @@ export default function TopBar() {
           <PopoverContent className="w-[360px] max-w-[calc(100vw-1.5rem)] p-0">
             <div className="flex items-center border-b border-border px-4 py-3">
               <span className="text-sm font-semibold text-white">Needs attention</span>
-              <PopoverClose asChild><Link href="/home" className="ml-auto text-xs font-semibold text-neutral-400 hover:text-white">Open Home</Link></PopoverClose>
+              <span className="ml-auto flex items-center gap-3">
+                {a?.alerts.length ? <button onClick={clearAll} className="text-xs font-semibold text-neutral-400 hover:text-white">Clear all</button> : null}
+                <PopoverClose asChild><Link href="/home" className="text-xs font-semibold text-neutral-400 hover:text-white">Open Home</Link></PopoverClose>
+              </span>
             </div>
             <div className="max-h-[420px] overflow-y-auto scroll-thin py-1">
               {!a ? <div className="space-y-2 p-3"><div className="skeleton h-10" /><div className="skeleton h-10" /></div> : null}
-              {a && !a.items.length ? <p className="px-4 py-8 text-center text-sm text-neutral-500">All clear. Nothing needs you right now.</p> : null}
-              {a?.items.slice(0, 12).map((i) => (
+              {a && !a.alerts.length ? <p className="px-4 py-8 text-center text-sm text-neutral-500">All clear. Nothing needs you right now.</p> : null}
+              {a?.alerts.slice(0, 12).map((i) => (
                 <PopoverClose asChild key={i.id}>
                   <button onClick={() => router.push(i.href)} className="flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-accent">
                     <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", DOT[i.level])} />

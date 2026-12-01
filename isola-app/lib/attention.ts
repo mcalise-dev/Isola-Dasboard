@@ -11,6 +11,8 @@ export type HorizonEvent = { id: string; date: string; kind: "work" | "visit" | 
 
 export type Attention = {
   items: AttnItem[];
+  /** v98: items minus the ones cleared from the bell — what the bell shows and counts */
+  alerts: AttnItem[];
   horizon: HorizonEvent[];
   badges: Record<string, number>;
   money: { totalAr: number; overdue: number; asOf: string | null; pipeline: number; booked: number; toInvoice: number; owedCount: number };
@@ -38,7 +40,7 @@ async function compute(): Promise<Attention> {
   const sb = createClient();
   const today = todayISO();
   const in7 = addDays(today, 7);
-  const [j, t, se, sv, ms, ct, mt, jc, ap, vo, fin] = await Promise.all([
+  const [j, t, se, sv, ms, ct, mt, jc, ap, vo, fin, dis] = await Promise.all([
     sb.from("jobs").select("id,job_name,customer,location,job,status,price,price_amount,contract_holder,isola_cut,qbo_invoice_ref,billing_type,tm_invoice_total,paid_amount,quoted_date,start_date,completed_date,invoiced_date,paid_date,created_at,review_requested_at,priority,due_date"),
     sb.from("tasks").select("id,title,job_id,due_date,priority").eq("done", false),
     sb.from("schedule_entries").select("id,entry_date,job_id,label,assignee").gte("entry_date", addDays(today, -60)),
@@ -51,7 +53,9 @@ async function compute(): Promise<Attention> {
     // subs whose COI is expired or runs out within 30 days (same rule as the push alert)
     sb.from("vendor_overview").select("coi_expires,status").not("coi_id", "is", null).lte("coi_expires", in30(today)),
     sb.from("job_financials").select("job_id,paid_to_date"),
+    sb.from("alert_dismissals").select("item_key"),
   ]);
+  const dismissed = new Set<string>(((dis as any).data ?? []).map((r: any) => r.item_key));
   const paidByJob = new Map<string, number>(((fin as any).data ?? []).map((r: any) => [r.job_id, Number(r.paid_to_date) || 0]));
   const jobs: any[] = j.data ?? [];
   const tasks: any[] = t.data ?? [];
@@ -170,6 +174,7 @@ async function compute(): Promise<Attention> {
     .sort((a, b) => b.overdueDays - a.overdueDays || b.owed - a.owed);
   return {
     items, horizon, badges, counts, jobs,
+    alerts: items.filter((i) => !dismissed.has(alertKey(i))),
     invoices: snap?.invoices ?? [],
     owed,
     money: {
@@ -180,6 +185,18 @@ async function compute(): Promise<Attention> {
     },
     loadedAt: Date.now(),
   };
+}
+
+/** v98: an alert comes back if it changes kind or level (stale → expired, 30+ days late). */
+export function alertKey(i: AttnItem) { return `${i.id}|${i.kind}|${i.level}`; }
+
+/** v98: "Clear all" on the bell. Records the keys, hides them right away, then re-reads. */
+export async function dismissAlerts(list: AttnItem[]) {
+  if (!list.length) return;
+  const keys = new Set(list.map(alertKey));
+  if (cache) { cache = { ...cache, alerts: cache.alerts.filter((i) => !keys.has(alertKey(i))) }; subs.forEach((f) => f(cache!)); }
+  const { error } = await createClient().from("alert_dismissals").upsert([...keys].map((item_key) => ({ item_key })), { onConflict: "item_key" });
+  if (error) { await refreshAttention().catch(() => {}); throw error; }
 }
 
 export function refreshAttention(): Promise<Attention> {
