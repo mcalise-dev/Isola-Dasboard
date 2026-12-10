@@ -34,7 +34,12 @@ type Fin = {
   id: string; job_name: string; location: string | null; price: number; materials: number; net: number; each: number;
   state: "pending" | "final" | "paid"; paid_date: string | null;
 };
-type Data = { partner: string; short: string | null; logo: string | null; jobs: Job[]; financial?: Fin[] };
+type BalLine = { label: string; detail: string; amount: number; pending: boolean };
+type Agreement = { intro?: string | null; terms: { title: string; text: string }[] };
+type Data = {
+  partner: string; short: string | null; logo: string | null; jobs: Job[]; financial?: Fin[];
+  balance?: { lines: BalLine[]; net: number } | null; agreement?: Agreement | null;
+};
 
 const short = (d: string) => fmtDate(d).replace(/^\w+, /, "");
 const money = (n: number) => "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -111,6 +116,54 @@ function FinCard({ f, name }: { f: Fin; name: string }) {
           : f.state === "final" ? "Job complete. Final split."
           : "Pending. Not final until the job is complete."}
       </p>
+    </section>
+  );
+}
+
+// v101 (Mike 12/10): running balance with Isola. Their half on jobs opened to them, less what they owe Isola
+// from other work (e.g. 123 Lyon Ave). Positive net = Isola owes the partner.
+function BalanceCard({ b, name }: { b: { lines: BalLine[]; net: number }; name: string }) {
+  const pending = b.lines.some((l) => l.pending);
+  const net = Number(b.net || 0);
+  return (
+    <section className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-[17px] font-bold leading-snug text-white">Running balance</h2>
+        {pending ? <Badge variant="warning" className="shrink-0">Pending</Badge> : null}
+      </div>
+      <div className="mt-3 divide-y divide-border text-sm">
+        {b.lines.map((l, i) => (
+          <div key={i} className="flex items-baseline justify-between gap-3 py-2">
+            <span className="min-w-0"><span className="text-neutral-100">{l.label}</span>
+              <span className="block text-xs text-neutral-400">{l.detail}</span></span>
+            <span className={`shrink-0 tabular-nums ${l.amount < 0 ? "text-neutral-300" : "text-neutral-100"}`}>
+              {l.amount < 0 ? "− " + money(-l.amount) : money(l.amount)}</span>
+          </div>
+        ))}
+        <div className="flex items-baseline justify-between gap-3 py-2">
+          <span className="font-semibold text-white">{net >= 0 ? `Isola owes ${name || "you"}` : `${name || "You"} owe${name ? "s" : ""} Isola`}</span>
+          <span className="text-lg font-bold tabular-nums text-white">{money(Math.abs(net))}</span>
+        </div>
+      </div>
+      {pending ? <p className="mt-2 text-xs text-muted-foreground">Pending until the open jobs are complete.</p> : null}
+    </section>
+  );
+}
+
+// Agreement tab: the terms Mike set for jobs with this partner (partners.agreement)
+function AgreementCard({ a }: { a: Agreement }) {
+  return (
+    <section className="rounded-xl border border-border bg-card p-4">
+      <h2 className="text-[17px] font-bold leading-snug text-white">Agreement</h2>
+      {a.intro ? <p className="mt-2 text-sm text-neutral-300">{a.intro}</p> : null}
+      <ol className="mt-3 space-y-3 text-sm">
+        {a.terms.map((t, i) => (
+          <li key={i} className="border-t border-border pt-3">
+            <div className="font-semibold text-white">{i + 1}. {t.title}</div>
+            <p className="mt-1 text-neutral-300">{t.text}</p>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -264,7 +317,7 @@ export default function PartnerPortal({ token }: { token: string }) {
   const [toast, setToast] = useState("");
   const [test, setTest] = useState(false);
   const [local, setLocal] = useState<Record<string, Entry[]>>({});
-  const [tab, setTab] = useState<"jobs" | "financial">("jobs");
+  const [tab, setTab] = useState<"jobs" | "financial" | "agreement">("jobs");
   useEffect(() => { setTest(isTestCopy()); }, []);
 
   const load = useCallback(async () => {
@@ -297,6 +350,10 @@ export default function PartnerPortal({ token }: { token: string }) {
   const pending = jobs.reduce((n, j) => n + pendingOf(j), 0);
   const job = jobs.find((j) => j.id === jobId) ?? null;
   const fin = data?.financial ?? [];
+  const bal = data?.balance && (data.balance.lines ?? []).length ? data.balance : null;
+  const agr = data?.agreement && (data.agreement.terms ?? []).length ? data.agreement : null;
+  const tabs = (["jobs", "financial", "agreement"] as const).filter((t) =>
+    t === "jobs" || (t === "financial" ? fin.length > 0 || !!bal : !!agr));
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -384,18 +441,23 @@ export default function PartnerPortal({ token }: { token: string }) {
           </>
         ) : (
           <>
-            {fin.length ? (
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1">
-                {(["jobs", "financial"] as const).map((t) => (
+            {tabs.length > 1 ? (
+              <div className={`grid ${tabs.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-xl border border-border bg-card p-1`}>
+                {tabs.map((t) => (
                   <button key={t} onClick={() => setTab(t)}
                     className={`rounded-lg px-3 py-2 text-sm font-semibold ${tab === t ? "bg-brand text-neutral-950" : "text-neutral-300 hover:text-white"}`}>
-                    {t === "jobs" ? "Jobs" : "Financial"}
+                    {t === "jobs" ? "Jobs" : t === "financial" ? "Financial" : "Agreement"}
                   </button>
                 ))}
               </div>
             ) : null}
-            {fin.length && tab === "financial" ? (
-              <div className="space-y-3">{fin.map((f) => <FinCard key={f.id} f={f} name={name} />)}</div>
+            {tab === "agreement" && agr ? (
+              <AgreementCard a={agr} />
+            ) : tab === "financial" && (fin.length || bal) ? (
+              <div className="space-y-3">
+                {bal ? <BalanceCard b={bal} name={name} /> : null}
+                {fin.map((f) => <FinCard key={f.id} f={f} name={name} />)}
+              </div>
             ) : (<>
             <div className="grid grid-cols-3 gap-3">
               <Stat label="Jobs" value={jobs.filter((j) => j.phase !== "Complete").length} />

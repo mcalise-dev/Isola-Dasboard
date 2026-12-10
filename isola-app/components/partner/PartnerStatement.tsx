@@ -10,7 +10,7 @@ import { partnerInfo } from "@/lib/partners";
 // Same shape as the THM statement; owner-only (partner_statement RPC).
 type Line = { kind: string; label: string; detail: string | null; amount: number; estimate: boolean; pending?: boolean; note?: string | null };
 type Job = {
-  id: string; name: string; location: string | null; status: string; deal: string;
+  id: string | null; name: string; location: string | null; status: string; deal: string;
   settled: boolean; estimate: boolean; lines: Line[]; total: number; paid_date: string | null;
 };
 type Data = { partner: { code: string; short_name: string; split_pct: number }; jobs: Job[]; owed_to_partner: number; net: number; waiting: number };
@@ -48,7 +48,7 @@ export default function PartnerStatement({ code, reload = 0 }: { code: string; r
       <h2 className="mt-5 text-[11px] font-bold uppercase tracking-widest text-neutral-400">By job</h2>
       <div className="mt-2 space-y-3">
         {open.length === 0 ? <div className="rounded-xl border border-white/10 p-4 text-sm text-neutral-400">Nothing open right now. Put {name} on a job (Edit job → Partner) and it shows up here.</div>
-          : open.map((j) => <JobCard key={j.id} j={j} code={code} name={name} />)}
+          : open.map((j) => <JobCard key={j.id ?? j.name} j={j} code={code} name={name} />)}
       </div>
 
       {settled.length ? (
@@ -57,7 +57,7 @@ export default function PartnerStatement({ code, reload = 0 }: { code: string; r
             <span>Settled ({settled.length})</span>
             <ChevronDown size={16} className={showSettled ? "rotate-180" : ""} />
           </button>
-          {showSettled ? <div className="mt-2 space-y-3">{settled.map((j) => <JobCard key={j.id} j={j} code={code} name={name} />)}</div> : null}
+          {showSettled ? <div className="mt-2 space-y-3">{settled.map((j) => <JobCard key={j.id ?? j.name} j={j} code={code} name={name} />)}</div> : null}
         </div>
       ) : null}
     </section>
@@ -68,16 +68,17 @@ function JobCard({ j, code, name }: { j: Job; code: string; name: string }) {
   const sec = partnerInfo(code)?.section ?? "money";
   return (
     <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
-      <Link href={`/jobs/${j.id}?tab=${sec}`} className="flex items-start gap-3 border-b border-white/10 px-4 py-3 hover:bg-white/[0.05]">
+      <Link href={j.id ? `/jobs/${j.id}?tab=${sec}` : "#"} className="flex items-start gap-3 border-b border-white/10 px-4 py-3 hover:bg-white/[0.05]">
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold text-white">{j.name}</div>
           <div className="truncate text-xs text-neutral-400">
-            {[STAGE[j.status] ?? j.status, j.deal === "split" ? "split of net" : "labor + equipment only",
+            {[j.deal === "adjustment" ? null : STAGE[j.status] ?? j.status,
+              j.deal === "adjustment" ? `${name} owes Isola` : j.deal === "split" ? "split of net" : "labor + equipment only",
               j.settled ? "settled" : j.estimate ? "estimate" : null].filter(Boolean).join(" · ")}
           </div>
         </div>
         <div className="shrink-0 text-right">
-          <div className="text-base font-extrabold tabular-nums text-emerald-300">{usd(j.total)}</div>
+          <div className={`text-base font-extrabold tabular-nums ${j.total < 0 ? "text-amber-300" : "text-emerald-300"}`}>{usd(j.total)}</div>
         </div>
         <ChevronRight size={16} className="mt-1 shrink-0 text-neutral-500" />
       </Link>
@@ -93,7 +94,7 @@ function JobCard({ j, code, name }: { j: Job; code: string; name: string }) {
           </div>
         ))}
         <div className="flex items-center justify-between px-4 py-2.5 text-sm">
-          <span className="font-semibold text-neutral-300">Owed to {name}</span>
+          <span className="font-semibold text-neutral-300">{j.deal === "adjustment" ? `Comes off what you owe ${name}` : `Owed to ${name}`}</span>
           <span className="font-extrabold tabular-nums text-white">{usd(j.total)}</span>
         </div>
       </div>
