@@ -394,7 +394,7 @@ export default function TodayTab() {
           </Card>
         ) : null}
         {thmBal != null ? (
-          <Link href="/thm" className="mt-4 flex min-h-[48px] items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2 hover:border-white/20">
+          <Link href="/partnerships/thm" className="mt-4 flex min-h-[48px] items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2 hover:border-white/20">
             <span className="text-sm font-semibold text-white">THM tab — Invoice #94</span>
             <span className="inline-flex items-center gap-1 text-sm font-bold tabular-nums text-white">{fmt$(thmBal)} <ChevronRight size={15} className="text-neutral-500" /></span>
           </Link>

@@ -73,8 +73,8 @@ export const GROUPS: NavGroup[] = [
       { key: "accounting", href: "/money", label: "Accounting", icon: Wallet, tabs: [
         { href: "/money", label: "Owed to me", icon: Wallet, badge: "money" },
         { href: "/payroll", label: "Payroll", icon: HandCoins },
-        { href: "/thm", label: "THM tab", icon: Handshake },
-        { href: "/nf", label: "Nature's Frontier tab", icon: Handshake },
+        // v10.1 (12/10/26): THM and Nature's Frontier moved under one Partnerships tab with a sub-tab each
+        { href: "/partnerships", label: "Partnerships", icon: Handshake },
         { href: "/costs", label: "Costs", icon: Receipt, badge: "costs" },
         { href: "/billing", label: "Billing", icon: CreditCard, hidden: true },
         { href: "/tm", label: "T&M billing", icon: Clock },

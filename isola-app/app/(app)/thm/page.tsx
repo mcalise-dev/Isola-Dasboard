@@ -1,2 +1,3 @@
-import ThmTab from "@/components/ThmTab";
-export default function Page() { return <ThmTab />; }
+import { redirect } from "next/navigation";
+// v10.1: the THM tab lives under Partnerships now; old links land there.
+export default function Page() { redirect("/partnerships/thm"); }

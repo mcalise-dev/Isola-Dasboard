@@ -130,7 +130,7 @@ export default function MoneyTab() {
 
   const header = (
     <PageHeader title="Owed to me" sub="What's owed to you by job, what's late, and what's come in"
-      actions={<Button variant="outline" asChild><Link href="/thm"><Wallet size={16} /> THM tab</Link></Button>} />
+      actions={<Button variant="outline" asChild><Link href="/partnerships/thm"><Wallet size={16} /> THM tab</Link></Button>} />
   );
   if (err) return <div>{header}<LoadError message={err} onRetry={() => { setLoading(true); load(); }} /></div>;
   if (loading) return <div>{header}<ListSkeleton /></div>;
@@ -323,7 +323,7 @@ export default function MoneyTab() {
         </section>
       ) : null}
 
-      <Link href="/thm" className="flex min-h-[48px] items-center justify-between rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-white/20">
+      <Link href="/partnerships/thm" className="flex min-h-[48px] items-center justify-between rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-white/20">
         <span className="text-sm font-semibold text-white">THM tab — Invoice #94</span>
         <span className="flex items-center gap-1.5 font-semibold tabular-nums text-white">{thmBal == null ? "…" : money(thmBal)} <ArrowRight size={16} /></span>
       </Link>

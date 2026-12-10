@@ -153,7 +153,7 @@ export default function ThmPanel({ job, onChange, showBill = false, partner = fa
           </div>
           {partner ? null : <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => editJob(job)}><Pencil size={14} /> Change deal</Button>
-            <Button variant="ghost" size="sm" asChild><Link href="/thm">THM tab</Link></Button>
+            <Button variant="ghost" size="sm" asChild><Link href="/partnerships/thm">THM tab</Link></Button>
           </div>}
         </div>
         {items.length ? (

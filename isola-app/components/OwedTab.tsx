@@ -1,6 +1,9 @@
 "use client";
-// "Subs payroll" — every unpaid Labor cost (crew, subs) plus crew material reimbursements, grouped by person, then by job.
-// Source of truth is job_costs.paid = false. Paying someone flips their lines to paid.
+// Payroll — everyone Mike owes, in one place (v10.1, 12/10/26):
+//   1. Partners: THM (crew_thm_statement) and every partner in lib/partners (partner_statement) —
+//      the same RPCs the Partnerships > THM / NF sub-tabs use, so the totals always match.
+//   2. Crew & employees: every unpaid Labor cost plus crew material reimbursements, by person, then job.
+//      Source of truth is job_costs.paid = false. Paying someone flips their lines to paid.
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -10,7 +13,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { PageHeader, SectionTitle, Stat, Empty, ListSkeleton } from "@/components/ui/bits";
-import { ChevronDown, ChevronRight, HandCoins, Plus, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronRight, HandCoins, Handshake, Plus, RotateCcw } from "lucide-react";
+import { PARTNERS } from "@/lib/partners";
+
+type PartnerOwed = { code: string; name: string; href: string; net: number; jobs: { name: string; total: number }[]; waiting: number };
 
 type Line = { id: string; job_id: string | null; entry_date: string; worker: string | null; vendor: string | null; category: string | null; hours: number | null; rate: number | null; amount: number; notes: string | null; paid: boolean; updated_at: string };
 
@@ -29,6 +35,8 @@ export default function OwedTab() {
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState({ person: "", job_id: "", amount: "", note: "", date: todayISO() });
   const [crew, setCrew] = useState<string[]>([]);
+  const [owners, setOwners] = useState<string[]>([]);
+  const [partners, setPartners] = useState<PartnerOwed[] | null>(null);
   const [pays, setPays] = useState<any[]>([]);
   const [paying, setPaying] = useState<{ name: string; total: number } | null>(null);
   const [pf, setPf] = useState({ amount: "", date: todayISO(), method: "Check", ref: "", note: "" });
@@ -49,6 +57,21 @@ export default function OwedTab() {
     setRecent(((r.data ?? []) as Line[]).filter((l) => l.worker || l.vendor));
     setJobs(j.data ?? []);
     setCrew((w.data ?? []).map((x: any) => x.name));
+    // partners: same RPCs as the Partnerships tab (positive net = you owe them)
+    const st = await Promise.all([
+      sb.rpc("crew_thm_statement"),
+      ...PARTNERS.map((p) => sb.rpc("partner_statement", { p_code: p.code })),
+    ]);
+    const openJobs = (d: any) => ((d?.jobs ?? []) as any[]).filter((j) => !j.settled && Number(j.total) !== 0).map((j) => ({ name: j.name, total: Number(j.total) }));
+    const ps: PartnerOwed[] = [];
+    if (st[0].data) ps.push({ code: "THM", name: "THM (Tyler)", href: "/partnerships/thm", net: Number((st[0].data as any).net || 0), jobs: openJobs(st[0].data), waiting: Number((st[0].data as any).waiting || 0) });
+    PARTNERS.forEach((p, i) => {
+      const d = st[i + 1].data as any;
+      if (d) ps.push({ code: p.code, name: p.name, href: `/partnerships/${p.code.toLowerCase()}`, net: Number(d.net || 0), jobs: openJobs(d), waiting: Number(d.waiting || 0) });
+    });
+    setPartners(ps);
+    const ow = await sb.from("workers").select("name").eq("is_owner", true);
+    setOwners((ow.data ?? []).map((x: any) => String(x.name).trim()));
     const ph = await sb.from("crew_payments").select("*").order("paid_on", { ascending: false }).order("created_at", { ascending: false }).limit(200);
     setPays(ph.error ? [] : ph.data ?? []);
   }
@@ -73,7 +96,9 @@ export default function OwedTab() {
       .sort((a, b) => b.total - a.total);
   }, [owed]);
 
-  const grand = people.reduce((a, p) => a + p.total, 0);
+  const crewTotal = people.reduce((a, p) => a + p.total, 0);
+  const partnerTotal = (partners ?? []).reduce((a, p) => a + Math.max(p.net, 0), 0);
+  const grand = crewTotal + partnerTotal;
 
   async function setPaid(ids: string[], paid: boolean) {
     const { error } = await sb.from("job_costs").update({ paid, updated_at: new Date().toISOString() }).in("id", ids);
@@ -127,14 +152,37 @@ export default function OwedTab() {
 
   return (
     <div>
-      <PageHeader title="Owed to crew" sub="What you still owe your crew and subs, by person and job"
+      <PageHeader title="Payroll" sub="Everyone you owe: your partners (THM, Nature's Frontier) and your crew, by person and job"
         actions={<Button size="sm" onClick={() => setAdding((v) => !v)}><Plus size={15} /> Add what I owe</Button>} />
 
       <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Stat label="Total I owe" value={owed ? money(grand) : "—"} tone={grand > 0 ? "warn" : "ok"} />
-        <Stat label="People" value={owed ? people.length : "—"} hint={people[0] ? `Most: ${people[0].name}` : undefined} />
+        <Stat className="col-span-2 sm:col-span-1" label="Total you owe" value={owed && partners ? money(grand) : "—"} tone={grand > 0 ? "warn" : "ok"} />
+        <Stat label="Partners" value={partners ? money(partnerTotal) : "—"} hint="THM + Nature's Frontier" />
+        <Stat label="Crew & employees" value={owed ? money(crewTotal) : "—"} hint={owed ? `${people.length} ${people.length === 1 ? "person" : "people"}` : undefined} />
       </div>
 
+      <SectionTitle right={<Link href="/partnerships" className="text-xs text-neutral-400 underline">Partnerships</Link>}>Partners</SectionTitle>
+      {partners === null ? <ListSkeleton /> : (
+        <div className="mb-6 space-y-2.5">
+          {partners.map((p) => (
+            <Link key={p.code} href={p.href} className="block rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-white/20">
+              <div className="flex items-center gap-3">
+                <Handshake size={16} className="shrink-0 text-neutral-500" />
+                <span className="min-w-0 flex-1 truncate text-base font-semibold text-white">{p.name}</span>
+                <span className={`text-lg font-semibold tabular-nums ${p.net > 0 ? "text-amber-300" : "text-emerald-300"}`}>{money(Math.abs(p.net))}</span>
+                <ChevronRight size={16} className="text-neutral-500" />
+              </div>
+              <div className="mt-1 pl-7 text-xs text-neutral-400">
+                {p.net > 0 ? "You owe them" : p.net < 0 ? "They owe you (not counted in the total)" : "All square"}
+                {p.jobs.length ? " · " + p.jobs.map((j) => `${j.name} ${j.total < 0 ? "−" : ""}${money(Math.abs(j.total))}`).join(" · ") : ""}
+                {p.waiting > 0 ? <span className="text-amber-300">{` · ${money(p.waiting)} in receipts waiting for your OK`}</span> : null}
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <SectionTitle>Crew & employees</SectionTitle>
       {adding ? (
         <div className="mb-5 rounded-xl border border-border p-3">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -157,7 +205,7 @@ export default function OwedTab() {
       ) : null}
 
       {owed === null ? <ListSkeleton /> : people.length === 0 ? (
-        <Empty icon={<HandCoins size={28} />} title="You're all square" body="Nobody is waiting on money. Labor logged as Owed shows up here." />
+        <Empty icon={<HandCoins size={28} />} title="Crew is all square" body="No crew member is waiting on money. Labor logged as Owed shows up here." />
       ) : (
         <div className="space-y-2.5">
           {people.map((p) => {
@@ -168,6 +216,7 @@ export default function OwedTab() {
                   <button onClick={() => setOpen((s) => ({ ...s, [p.name]: !isOpen }))} className="flex min-w-0 flex-1 items-center gap-2 text-left">
                     {isOpen ? <ChevronDown size={16} className="text-neutral-500" /> : <ChevronRight size={16} className="text-neutral-500" />}
                     <span className="truncate text-base font-semibold text-white">{p.name}</span>
+                    {owners.includes(p.name) ? <span className="text-xs text-neutral-500">your own labor</span> : null}
                     <span className="text-xs text-neutral-500">{p.byJob.length} job{p.byJob.length === 1 ? "" : "s"}</span>
                   </button>
                   <span className="text-lg font-semibold tabular-nums text-amber-300">{money(p.total)}</span>
