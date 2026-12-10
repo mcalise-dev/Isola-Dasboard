@@ -17,7 +17,9 @@ import {
      purchased, labor, truck, machine").
    public_partner_portal returns only the job basics and what THEY sent: no job price, Isola costs,
    Mike's lines, the split or commissions. partner_portal_add is insert-only; each entry lands as
-   "submitted" on Mike's partner tab and counts on nothing until he approves it there. */
+   "submitted" on Mike's partner tab and counts on nothing until he approves it there.
+   v100 (Mike 12/10): a "Financial" tab with the money in $, only for jobs Mike opens to them
+   (jobs.partner_show_money): job price, materials, net and each side's half, pending until complete. */
 
 type Kind = "labor" | "machine" | "truck" | "material" | "other";
 type Entry = {
@@ -28,7 +30,11 @@ type Job = {
   id: string; job_name: string; location: string | null; scope: string | null; phase: string;
   start_date: string | null; completed_date: string | null; next_days: string[]; entries: Entry[];
 };
-type Data = { partner: string; short: string | null; logo: string | null; jobs: Job[] };
+type Fin = {
+  id: string; job_name: string; location: string | null; price: number; materials: number; net: number; each: number;
+  state: "pending" | "final" | "paid"; paid_date: string | null;
+};
+type Data = { partner: string; short: string | null; logo: string | null; jobs: Job[]; financial?: Fin[] };
 
 const short = (d: string) => fmtDate(d).replace(/^\w+, /, "");
 const money = (n: number) => "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -71,6 +77,41 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
       <div className={`text-2xl font-bold tabular-nums ${tone ?? "text-white"}`}>{value}</div>
       <div className="text-xs text-muted-foreground">{label}</div>
     </div>
+  );
+}
+
+const finBadge: Record<Fin["state"], { text: string; variant: "warning" | "solid" | "success" }> = {
+  pending: { text: "Pending", variant: "warning" }, final: { text: "Final", variant: "solid" }, paid: { text: "Paid", variant: "success" },
+};
+
+function FinCard({ f, name }: { f: Fin; name: string }) {
+  const b = finBadge[f.state] ?? finBadge.pending;
+  const row = (label: string, value: string, strong?: boolean) => (
+    <div className="flex items-baseline justify-between gap-3 py-2">
+      <span className={strong ? "font-semibold text-white" : "text-neutral-400"}>{label}</span>
+      <span className={`tabular-nums ${strong ? "text-lg font-bold text-white" : "text-neutral-100"}`}>{value}</span>
+    </div>
+  );
+  return (
+    <section className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="min-w-0 text-[17px] font-bold leading-snug text-white">{f.job_name}</h2>
+        <Badge variant={b.variant} className="shrink-0">{b.text}</Badge>
+      </div>
+      {f.location ? <div className="mt-1 inline-flex items-center gap-1.5 text-sm text-neutral-400"><MapPin size={14} />{f.location}</div> : null}
+      <div className="mt-3 divide-y divide-border text-sm">
+        {row("Job price", money(f.price))}
+        {row("Materials", "− " + money(f.materials))}
+        {row("Net", money(f.net))}
+        {row("Isola", money(f.each), true)}
+        {row(name || "Partner", money(f.each), true)}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {f.state === "paid" ? `Paid${f.paid_date ? ` ${short(f.paid_date)}` : ""}.`
+          : f.state === "final" ? "Job complete. Final split."
+          : "Pending. Not final until the job is complete."}
+      </p>
+    </section>
   );
 }
 
@@ -223,6 +264,7 @@ export default function PartnerPortal({ token }: { token: string }) {
   const [toast, setToast] = useState("");
   const [test, setTest] = useState(false);
   const [local, setLocal] = useState<Record<string, Entry[]>>({});
+  const [tab, setTab] = useState<"jobs" | "financial">("jobs");
   useEffect(() => { setTest(isTestCopy()); }, []);
 
   const load = useCallback(async () => {
@@ -254,6 +296,7 @@ export default function PartnerPortal({ token }: { token: string }) {
   const pendingOf = (j: Job) => (j.entries ?? []).filter((e) => e.status === "submitted").length;
   const pending = jobs.reduce((n, j) => n + pendingOf(j), 0);
   const job = jobs.find((j) => j.id === jobId) ?? null;
+  const fin = data?.financial ?? [];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -341,6 +384,19 @@ export default function PartnerPortal({ token }: { token: string }) {
           </>
         ) : (
           <>
+            {fin.length ? (
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1">
+                {(["jobs", "financial"] as const).map((t) => (
+                  <button key={t} onClick={() => setTab(t)}
+                    className={`rounded-lg px-3 py-2 text-sm font-semibold ${tab === t ? "bg-brand text-neutral-950" : "text-neutral-300 hover:text-white"}`}>
+                    {t === "jobs" ? "Jobs" : "Financial"}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {fin.length && tab === "financial" ? (
+              <div className="space-y-3">{fin.map((f) => <FinCard key={f.id} f={f} name={name} />)}</div>
+            ) : (<>
             <div className="grid grid-cols-3 gap-3">
               <Stat label="Jobs" value={jobs.filter((j) => j.phase !== "Complete").length} />
               <Stat label="In progress" value={jobs.filter((j) => j.phase === "In progress").length} tone="text-emerald-300" />
@@ -372,6 +428,7 @@ export default function PartnerPortal({ token }: { token: string }) {
                 </button>
               );
             })}
+            </>)}
           </>
         )}
         <a href="tel:5089332661" className="flex items-center justify-center gap-2 py-2 text-sm text-neutral-400 hover:text-white">
