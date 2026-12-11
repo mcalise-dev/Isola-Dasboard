@@ -34,11 +34,15 @@ type Fin = {
   id: string; job_name: string; location: string | null; price: number; materials: number; net: number; each: number;
   state: "pending" | "final" | "paid"; paid_date: string | null;
 };
+type Work = {
+  id: string; job_name: string; location: string | null; lines: { label: string; detail: string; amount: number }[];
+  total: number; state: "owed" | "paid"; paid_date: string | null;
+};
 type BalLine = { label: string; detail: string; amount: number; pending: boolean };
 type Agreement = { intro?: string | null; terms: { title: string; text: string }[] };
 type Data = {
   partner: string; short: string | null; logo: string | null; jobs: Job[]; financial?: Fin[];
-  balance?: { lines: BalLine[]; net: number } | null; agreement?: Agreement | null;
+  balance?: { lines: BalLine[]; net: number } | null; work?: Work[]; agreement?: Agreement | null;
 };
 
 const short = (d: string) => fmtDate(d).replace(/^\w+, /, "");
@@ -146,6 +150,37 @@ function BalanceCard({ b, name }: { b: { lines: BalLine[]; net: number }; name: 
         </div>
       </div>
       {pending ? <p className="mt-2 text-xs text-muted-foreground">Pending until the open jobs are complete.</p> : null}
+    </section>
+  );
+}
+
+// v102 (Mike 12/11): work Isola owes the partner for on a non-split job (e.g. Homestead water testing).
+// Information only: the money is already on the running balance, so it is not added again.
+function WorkCard({ w, name }: { w: Work; name: string }) {
+  const paid = w.state === "paid";
+  return (
+    <section className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="min-w-0 text-[17px] font-bold leading-snug text-white">{w.job_name}</h2>
+        <Badge variant={paid ? "success" : "warning"} className="shrink-0">{paid ? "Paid" : "Owed"}</Badge>
+      </div>
+      {w.location ? <div className="mt-1 inline-flex items-center gap-1.5 text-sm text-neutral-400"><MapPin size={14} />{w.location}</div> : null}
+      <div className="mt-3 divide-y divide-border text-sm">
+        {w.lines.map((l, i) => (
+          <div key={i} className="flex items-baseline justify-between gap-3 py-2">
+            <span className="min-w-0"><span className="text-neutral-100">{l.label}</span>
+              <span className="block text-xs text-neutral-400">{l.detail}</span></span>
+            <span className="shrink-0 tabular-nums text-neutral-100">{money(l.amount)}</span>
+          </div>
+        ))}
+        <div className="flex items-baseline justify-between gap-3 py-2">
+          <span className="font-semibold text-white">{`Isola owes ${name || "you"}`}</span>
+          <span className="text-lg font-bold tabular-nums text-white">{money(w.total)}</span>
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {paid ? `Paid${w.paid_date ? ` ${short(w.paid_date)}` : ""}.` : "Included in the running balance above."}
+      </p>
     </section>
   );
 }
@@ -351,9 +386,10 @@ export default function PartnerPortal({ token }: { token: string }) {
   const job = jobs.find((j) => j.id === jobId) ?? null;
   const fin = data?.financial ?? [];
   const bal = data?.balance && (data.balance.lines ?? []).length ? data.balance : null;
+  const work = data?.work ?? [];
   const agr = data?.agreement && (data.agreement.terms ?? []).length ? data.agreement : null;
   const tabs = (["jobs", "financial", "agreement"] as const).filter((t) =>
-    t === "jobs" || (t === "financial" ? fin.length > 0 || !!bal : !!agr));
+    t === "jobs" || (t === "financial" ? fin.length > 0 || work.length > 0 || !!bal : !!agr));
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -453,10 +489,11 @@ export default function PartnerPortal({ token }: { token: string }) {
             ) : null}
             {tab === "agreement" && agr ? (
               <AgreementCard a={agr} />
-            ) : tab === "financial" && (fin.length || bal) ? (
+            ) : tab === "financial" && (fin.length || work.length || bal) ? (
               <div className="space-y-3">
                 {bal ? <BalanceCard b={bal} name={name} /> : null}
                 {fin.map((f) => <FinCard key={f.id} f={f} name={name} />)}
+                {work.map((w) => <WorkCard key={w.id} w={w} name={name} />)}
               </div>
             ) : (<>
             <div className="grid grid-cols-3 gap-3">
