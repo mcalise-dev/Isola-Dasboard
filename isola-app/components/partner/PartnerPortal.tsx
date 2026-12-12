@@ -33,6 +33,7 @@ type Job = {
 type Fin = {
   id: string; job_name: string; location: string | null; price: number; materials: number; net: number; each: number;
   state: "pending" | "final" | "paid"; paid_date: string | null;
+  lines?: { label: string; amount: number; note: string | null }[]; deductions?: number;
 };
 type Work = {
   id: string; job_name: string; location: string | null; lines: { label: string; detail: string; amount: number }[];
@@ -93,6 +94,7 @@ const finBadge: Record<Fin["state"], { text: string; variant: "warning" | "solid
   pending: { text: "Pending", variant: "warning" }, final: { text: "Final", variant: "solid" }, paid: { text: "Paid", variant: "success" },
 };
 
+// v103 (Mike 12/12): each split job card lists every cost line (from partner_job_items) before net profit and the halves.
 function FinCard({ f, name }: { f: Fin; name: string }) {
   const b = finBadge[f.state] ?? finBadge.pending;
   const row = (label: string, value: string, strong?: boolean) => (
@@ -110,10 +112,21 @@ function FinCard({ f, name }: { f: Fin; name: string }) {
       {f.location ? <div className="mt-1 inline-flex items-center gap-1.5 text-sm text-neutral-400"><MapPin size={14} />{f.location}</div> : null}
       <div className="mt-3 divide-y divide-border text-sm">
         {row("Job price", money(f.price))}
-        {row("Materials", "− " + money(f.materials))}
-        {row("Net", money(f.net))}
-        {row("Isola", money(f.each), true)}
-        {row(name || "Partner", money(f.each), true)}
+        {f.lines?.length ? (
+          <>
+            {f.lines.map((l, i) => (
+              <div key={i} className="flex items-baseline justify-between gap-3 py-2">
+                <span className="min-w-0"><span className="text-neutral-100">{l.label}</span>
+                  {l.note ? <span className="block text-xs text-neutral-400">{l.note}</span> : null}</span>
+                <span className="shrink-0 tabular-nums text-neutral-300">− {money(l.amount)}</span>
+              </div>
+            ))}
+            {row("Total costs", "− " + money(f.deductions ?? f.materials))}
+          </>
+        ) : row("Materials", "− " + money(f.materials))}
+        {row("Net profit", money(f.net))}
+        {row("Isola half", money(f.each), true)}
+        {row(`${name || "Partner"} half`, money(f.each), true)}
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
         {f.state === "paid" ? `Paid${f.paid_date ? ` ${short(f.paid_date)}` : ""}.`
