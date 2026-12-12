@@ -33,7 +33,7 @@ type Job = {
 type Fin = {
   id: string; job_name: string; location: string | null; price: number; materials: number; net: number; each: number;
   state: "pending" | "final" | "paid"; paid_date: string | null;
-  lines?: { label: string; amount: number; note: string | null }[]; deductions?: number;
+  lines?: { label: string; amount: number; note: string | null; category?: string }[]; deductions?: number;
 };
 type Work = {
   id: string; job_name: string; location: string | null; lines: { label: string; detail: string; amount: number }[];
@@ -94,6 +94,37 @@ const finBadge: Record<Fin["state"], { text: string; variant: "warning" | "solid
   pending: { text: "Pending", variant: "warning" }, final: { text: "Final", variant: "solid" }, paid: { text: "Paid", variant: "success" },
 };
 
+// v104 (Mike 12/12): costs grouped under headers (Materials, Labor, Equipment, Commission & Fees), each with its lines and a subtotal.
+type GLine = { group: string; label: string; note: string | null; amount: number };
+function groupLines(lines: GLine[]) {
+  const out: { group: string; items: GLine[]; subtotal: number }[] = [];
+  for (const l of lines) {
+    let g = out.find((x) => x.group === l.group);
+    if (!g) { g = { group: l.group, items: [], subtotal: 0 }; out.push(g); }
+    g.items.push(l); g.subtotal += Number(l.amount) || 0;
+  }
+  return out;
+}
+function GroupBlock({ g, minus }: { g: { group: string; items: GLine[]; subtotal: number }; minus?: boolean }) {
+  const m = (n: number) => (minus ? "− " : "") + money(n);
+  return (
+    <div className="py-2">
+      <div className="text-xs font-bold uppercase tracking-wide text-[#F2C230]">{g.group}</div>
+      {g.items.map((l, i) => (
+        <div key={i} className="flex items-baseline justify-between gap-3 py-1 pl-3">
+          <span className="min-w-0"><span className="text-neutral-100">{l.label}</span>
+            {l.note ? <span className="block text-xs text-neutral-400">{l.note}</span> : null}</span>
+          <span className="shrink-0 tabular-nums text-neutral-300">{m(l.amount)}</span>
+        </div>
+      ))}
+      <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-border/60 pt-1 pl-3">
+        <span className="text-neutral-400">{g.group} subtotal</span>
+        <span className="shrink-0 font-semibold tabular-nums text-white">{m(g.subtotal)}</span>
+      </div>
+    </div>
+  );
+}
+
 // v103 (Mike 12/12): each split job card lists every cost line (from partner_job_items) before net profit and the halves.
 function FinCard({ f, name }: { f: Fin; name: string }) {
   const b = finBadge[f.state] ?? finBadge.pending;
@@ -114,12 +145,8 @@ function FinCard({ f, name }: { f: Fin; name: string }) {
         {row("Job price", money(f.price))}
         {f.lines?.length ? (
           <>
-            {f.lines.map((l, i) => (
-              <div key={i} className="flex items-baseline justify-between gap-3 py-2">
-                <span className="min-w-0"><span className="text-neutral-100">{l.label}</span>
-                  {l.note ? <span className="block text-xs text-neutral-400">{l.note}</span> : null}</span>
-                <span className="shrink-0 tabular-nums text-neutral-300">− {money(l.amount)}</span>
-              </div>
+            {groupLines(f.lines.map((l) => ({ group: l.category || "Other", label: l.label, note: l.note, amount: l.amount }))).map((g) => (
+              <GroupBlock key={g.group} g={g} minus />
             ))}
             {row("Total costs", "− " + money(f.deductions ?? f.materials))}
           </>
@@ -179,12 +206,8 @@ function WorkCard({ w, name }: { w: Work; name: string }) {
       </div>
       {w.location ? <div className="mt-1 inline-flex items-center gap-1.5 text-sm text-neutral-400"><MapPin size={14} />{w.location}</div> : null}
       <div className="mt-3 divide-y divide-border text-sm">
-        {w.lines.map((l, i) => (
-          <div key={i} className="flex items-baseline justify-between gap-3 py-2">
-            <span className="min-w-0"><span className="text-neutral-100">{l.label}</span>
-              <span className="block text-xs text-neutral-400">{l.detail}</span></span>
-            <span className="shrink-0 tabular-nums text-neutral-100">{money(l.amount)}</span>
-          </div>
+        {groupLines(w.lines.map((l) => ({ group: l.label, label: l.detail || l.label, note: null, amount: l.amount }))).map((g) => (
+          <GroupBlock key={g.group} g={g} />
         ))}
         <div className="flex items-baseline justify-between gap-3 py-2">
           <span className="font-semibold text-white">{`Isola owes ${name || "you"}`}</span>
