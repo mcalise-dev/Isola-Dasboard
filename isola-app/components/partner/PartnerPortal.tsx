@@ -176,14 +176,17 @@ function BalanceCard({ b, name }: { b: { lines: BalLine[]; net: number }; name: 
         {pending ? <Badge variant="warning" className="shrink-0">Pending</Badge> : null}
       </div>
       <div className="mt-3 divide-y divide-border text-sm">
-        {b.lines.map((l, i) => (
-          <div key={i} className="flex items-baseline justify-between gap-3 py-2">
-            <span className="min-w-0"><span className="text-neutral-100">{l.label}</span>
-              <span className="block text-xs text-neutral-400">{l.detail}</span></span>
-            <span className={`shrink-0 tabular-nums ${l.amount < 0 ? "text-neutral-300" : "text-neutral-100"}`}>
-              {l.amount < 0 ? "− " + money(-l.amount) : money(l.amount)}</span>
-          </div>
-        ))}
+        {b.lines.map((l, i) => {
+          // v104 (Mike 12/12): one row per job — job name and amount; pending jobs in amber with a "Pending" tag.
+          const tone = l.pending ? "text-amber-400" : "text-neutral-100";
+          return (
+            <div key={i} className="flex items-baseline justify-between gap-3 py-2">
+              <span className={`min-w-0 ${tone}`}>{l.label}
+                {l.pending ? <span className="ml-2 text-[11px] font-semibold uppercase tracking-wide text-amber-400">Pending</span> : null}</span>
+              <span className={`shrink-0 tabular-nums ${tone}`}>{l.amount < 0 ? "− " + money(-l.amount) : money(l.amount)}</span>
+            </div>
+          );
+        })}
         <div className="flex items-baseline justify-between gap-3 py-2">
           <span className="font-semibold text-white">{net >= 0 ? `Isola owes ${name || "you"}` : `${name || "You"} owe${name ? "s" : ""} Isola`}</span>
           <span className="text-lg font-bold tabular-nums text-white">{money(Math.abs(net))}</span>
