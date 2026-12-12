@@ -33,7 +33,7 @@ type Job = {
 type Fin = {
   id: string; job_name: string; location: string | null; price: number; materials: number; net: number; each: number;
   state: "pending" | "final" | "paid"; paid_date: string | null;
-  lines?: { label: string; amount: number; note: string | null; category?: string }[]; deductions?: number;
+  lines?: { label: string; amount: number; note: string | null; category?: string; to?: "isola" | "partner" | "third" }[]; deductions?: number;
 };
 type Work = {
   id: string; job_name: string; location: string | null; lines: { label: string; detail: string; amount: number }[];
@@ -128,6 +128,14 @@ function GroupBlock({ g, minus }: { g: { group: string; items: GLine[]; subtotal
 // v103 (Mike 12/12): each split job card lists every cost line (from partner_job_items) before net profit and the halves.
 function FinCard({ f, name }: { f: Fin; name: string }) {
   const b = finBadge[f.state] ?? finBadge.pending;
+  // v104 (Mike 12/12): after the split, show what each side gets back (reimbursables) and each side's final total.
+  const pn = name || "Partner";
+  const toG = (l: NonNullable<Fin["lines"]>[number]) => ({ group: "", label: l.label, note: l.category || null, amount: Number(l.amount) });
+  const isoR = (f.lines ?? []).filter((l) => (l.to ?? "isola") === "isola").map(toG);
+  const parR = (f.lines ?? []).filter((l) => l.to === "partner").map(toG);
+  const thirdR = (f.lines ?? []).filter((l) => l.to === "third").map(toG);
+  const sum = (a: { amount: number }[]) => Math.round(a.reduce((t, x) => t + x.amount, 0) * 100) / 100;
+  const isolaHalf = Math.round((Number(f.net) - Number(f.each)) * 100) / 100;
   const row = (label: string, value: string, strong?: boolean) => (
     <div className="flex items-baseline justify-between gap-3 py-2">
       <span className={strong ? "font-semibold text-white" : "text-neutral-400"}>{label}</span>
@@ -152,8 +160,16 @@ function FinCard({ f, name }: { f: Fin; name: string }) {
           </>
         ) : row("Materials", "− " + money(f.materials))}
         {row("Net profit", money(f.net))}
-        {row("Isola half", money(f.each), true)}
-        {row(`${name || "Partner"} half`, money(f.each), true)}
+        {row("Isola half of profit", money(isolaHalf))}
+        {row(`${pn} half of profit`, money(f.each))}
+        {isoR.length ? <GroupBlock g={{ group: "Reimbursed to Isola", items: isoR, subtotal: sum(isoR) }} /> : null}
+        {parR.length ? <GroupBlock g={{ group: `Reimbursed to ${pn}`, items: parR, subtotal: sum(parR) }} /> : null}
+        {thirdR.length ? <GroupBlock g={{ group: "Paid out by Isola", items: thirdR, subtotal: sum(thirdR) }} /> : null}
+        <div className="py-2">
+          <div className="text-xs font-bold uppercase tracking-wide text-[#F2C230]">Final totals</div>
+          {row("Isola: half + reimbursables", money(isolaHalf + sum(isoR)), true)}
+          {row(`${pn}: half + reimbursables`, money(Number(f.each) + sum(parR)), true)}
+        </div>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
         {f.state === "paid" ? `Paid${f.paid_date ? ` ${short(f.paid_date)}` : ""}.`
