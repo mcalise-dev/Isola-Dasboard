@@ -17,6 +17,8 @@ const isPublic = (path: string) =>
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (isPublic(path)) return NextResponse.next({ request });
+  // PREVIEW ONLY (branch job-kit-tab): screenshot page, preview hosts only. Removed before going live.
+  if (path === "/kit-preview" && request.nextUrl.hostname.endsWith(".vercel.app")) return NextResponse.next({ request });
   // local screenshot preview only (next dev + ISOLA_PREVIEW=1); never active on Vercel
   if (process.env.NODE_ENV === "development" && process.env.ISOLA_PREVIEW === "1") return NextResponse.next({ request });
 
