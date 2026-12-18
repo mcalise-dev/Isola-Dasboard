@@ -2,18 +2,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Navigation, ChevronLeft, Plus, MapPin, ListChecks, Package, Wrench, Info, Check, AlertTriangle, CalendarDays, Clock3 } from "lucide-react";
+import { Navigation, ChevronLeft, Plus, MapPin, ListChecks, Package, Wrench, Info, LayoutList, Check, AlertTriangle, CalendarDays, Clock3 } from "lucide-react";
 import { CheckRow, Empty, H, dayLabel } from "@/components/field/shared";
 import { showError, undoable } from "@/components/Toaster";
 import { PlanView, LoadOut, Ring, splitPhase, phaseTitle, isHeadsUp, Pill, DayPicker, pickDefaultDay, dayTitle, fmtTime, type DayKey } from "@/components/field/jobkit";
 import { cn } from "@/lib/utils";
 import CrewPhases from "@/components/field/CrewPhases";
 import PlacesCard from "@/components/field/PlacesCard";
+import KitBoard from "@/components/field/KitBoard";
 
 // v5.4 crew job screen: Plan / Materials / Tools / Info tabs.
+// v101: an All tab (the default) shows tools, materials and the to-do list together for the picked day.
 // Plan of action grouped by phase with progress; materials & tools as a load-out checklist
 // grouped by who brings it. Nothing about price, costs, invoices or Mike's private notes.
-type Tab = "plan" | "materials" | "tools" | "info";
+type Tab = "all" | "plan" | "materials" | "tools" | "info";
 
 export default function FieldJob() {
   const { id } = useParams<{ id: string }>();
@@ -22,7 +24,7 @@ export default function FieldJob() {
   const [d, setD] = useState<any | null>(null);
   const [err, setErr] = useState("");
   const [big, setBig] = useState("");
-  const [tab, setTab] = useState<Tab>("materials");
+  const [tab, setTab] = useState<Tab>("all");
   const [day, setDay] = useState<DayKey | null>(null);
   const dkRef = useRef<DayKey>("all");
 
@@ -121,8 +123,9 @@ export default function FieldJob() {
   const dayProgress = (key: DayKey) => { const l = allSteps.filter((k) => stepIn(k, key)); return { done: l.filter((k) => k.done).length, total: l.length }; };
 
   const tabs: { v: Tab; label: string; icon: any; badge?: string }[] = [
-    { v: "materials", label: "Material list", icon: Package, badge: mats.length ? `${matsGot}/${mats.length}` : undefined },
-    { v: "tools", label: "Tool list", icon: Wrench, badge: tools.length ? `${toolsGot}/${tools.length}` : undefined },
+    { v: "all", label: "All", icon: LayoutList, badge: (mats.length + tools.length + list.length) ? `${matsGot + toolsGot + done}/${mats.length + tools.length + list.length}` : undefined },
+    { v: "materials", label: "Materials", icon: Package, badge: mats.length ? `${matsGot}/${mats.length}` : undefined },
+    { v: "tools", label: "Tools", icon: Wrench, badge: tools.length ? `${toolsGot}/${tools.length}` : undefined },
     { v: "plan", label: "To do", icon: ListChecks, badge: list.length ? `${done}/${list.length}` : undefined },
     { v: "info", label: "Info", icon: Info },
   ];
@@ -193,7 +196,7 @@ export default function FieldJob() {
       {/* Tabs */}
       <div className="sticky top-[calc(60px+env(safe-area-inset-top))] z-20 -mx-4 mt-3 bg-black/90 px-4 py-2 backdrop-blur-md">
         {useDays && tab !== "info" ? <div className="mb-2"><DayPicker value={dk} onChange={(k) => setDay(k)} dates={dates} hasBefore={hasBefore} progress={dayProgress} /></div> : null}
-        <div className="grid grid-cols-4 gap-1 rounded-xl border border-white/[0.08] bg-neutral-950 p-1">
+        <div className="grid grid-cols-5 gap-1 rounded-xl border border-white/[0.08] bg-neutral-950 p-1">
           {tabs.map((t) => {
             const Icon = t.icon, on = tab === t.v;
             return (
@@ -237,6 +240,16 @@ export default function FieldJob() {
           </div>
           {next ? <div className="h-24" aria-hidden /> : null}
           {next ? <NextUpBar step={next} onDone={() => doneWithUndo(next)} /> : null}
+        </div>
+      ) : null}
+
+      {tab === "all" ? (
+        <div className="mt-2">
+          <KitBoard showDays={false} hideMoney me={d.me} dates={dates}
+            needs={[...tools.map((n: any) => ({ ...n, kind: "tool" as const })), ...mats.map((n: any) => ({ ...n, kind: "material" as const }))]}
+            steps={list}
+            onToggleNeed={(n, g) => setNeed(n.kind === "tool" ? "tools" : "materials", n.id, g)}
+            onToggleStep={(k, done) => setCheck(k.id, done)} />
         </div>
       ) : null}
 

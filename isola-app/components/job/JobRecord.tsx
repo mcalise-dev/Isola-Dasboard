@@ -30,6 +30,7 @@ import JobTimeline from "@/components/job/JobTimeline";
 import BudgetPanel from "@/components/field/BudgetPanel";
 import DocStudioPanel from "@/components/docs/DocStudio";
 import PhasePlan from "@/components/job/PhasePlan";
+import JobKitTab from "@/components/job/JobKitTab";
 import PunchTab from "@/components/job/PunchTab";
 import PartnerPanel from "@/components/partner/PartnerPanel";
 import { partnerInfo, partnerLabel } from "@/lib/partners";
@@ -63,7 +64,8 @@ const ORDER = ["lead", "quote", "awaiting", "booked", "progress", "complete"];
 // v8.2: five tabs. Costs folded into Money; Field (plans, RFIs, submittals, inspections) hidden —
 // its old links land on Overview.
 // v90: six tabs — Plan (phases: tasks, crew, tools, vendors, schedule) and Punch list (get out & bill) are their own tabs.
-const TABS = ["overview", "plan", "punch", "money", "photos", "proposal"] as const;
+// v101: Tools & materials (kit) is its own tab: tools, materials and the checklist on one screen.
+const TABS = ["overview", "kit", "plan", "punch", "money", "photos", "proposal"] as const;
 const TAB_ALIAS: Record<string, string> = {
   partner: "thm", tyler: "thm", "natures-frontier": "nf",
   plans: "overview", drawings: "overview", rfi: "overview", rfis: "overview", submittals: "overview", inspections: "overview", forms: "overview",
@@ -73,7 +75,7 @@ const TAB_ALIAS: Record<string, string> = {
   files: "photos", markup: "photos", pictures: "photos",
   documents: "docs", log: "docs", logs: "docs", "daily-log": "docs",
   labor: "money", schedule: "plan", phases: "plan", punchlist: "punch", "punch-list": "punch", closeout: "punch", "get-out": "punch",
-  checklist: "crew", materials: "crew", tools: "crew", field: "crew",
+  checklist: "kit", materials: "kit", tools: "kit", loadout: "kit", "load-out": "kit", field: "crew",
   site: "siteline", "site-line": "siteline", client: "siteline", updates: "siteline",
 };
 // which of the four tabs each section lives in now
@@ -166,6 +168,8 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
   }, []);
   const [lostPick, setLostPick] = useState(false);
   const [punchOpen, setPunchOpen] = useState(0);
+  const [kitLeft, setKitLeft] = useState(0);
+  const [crewFoldOpen, setCrewFoldOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [j, c, v, s, e] = await Promise.all([
@@ -357,6 +361,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
             {/* v8.1: seven tabs — scrolls sideways on a narrow phone */}
             <TabsList className="flex-nowrap gap-4 sm:gap-5 [&>*]:min-h-[40px]">
               <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="kit">Tools & materials{kitLeft ? <span className="ml-1.5 rounded-full bg-white/10 px-1.5 text-[11px] font-bold text-white">{kitLeft}</span> : null}</TabsTrigger>
               <TabsTrigger value="plan">Plan{schedOpen ? <span className="ml-1.5 rounded-full bg-amber-500/20 px-1.5 text-[11px] font-bold text-amber-300">{schedOpen}</span> : null}</TabsTrigger>
               <TabsTrigger value="punch">Punch list{punchOpen ? <span className="ml-1.5 rounded-full bg-white/10 px-1.5 text-[11px] font-bold text-white">{punchOpen}</span> : null}</TabsTrigger>
               <TabsTrigger value="money">Money</TabsTrigger>
@@ -450,13 +455,17 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
               <Fold id="sec-dispatch" title="Schedule — every day on this job" hint={sched.length ? `${sched.length} on the calendar${schedOpen ? ` · ${schedOpen} to confirm` : ""}` : "Nothing scheduled yet"} defaultOpen={schedOpen > 0}>
                 <SchedulePanel job={job} entries={sched} crew={crew} onChange={load} />
               </Fold>
-              <Fold id="sec-crew" title="Crew app — who's on it, notes & full step list" hint="What the crew sees on their phones">
+              <Fold id="sec-crew" title="Crew app — who's on it, notes & full step list" hint="What the crew sees on their phones" defaultOpen={crewFoldOpen}>
                 <div className="space-y-6">
                   <CrewSetup jobId={job.id} crewNotes={job.crew_notes ?? null} onSaved={load} />
                   <JobPlaces jobId={job.id} jobLocation={job.location ?? null} />
                   <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5"><JobChecklist jobId={job.id} jobType={job.job} /></section>
                 </div>
               </Fold>
+            </TabsContent>
+
+            <TabsContent value="kit">
+              <JobKitTab jobId={job.id} onCount={setKitLeft} onEdit={() => { setCrewFoldOpen(true); setTab("crew"); }} />
             </TabsContent>
 
             <TabsContent value="punch">
