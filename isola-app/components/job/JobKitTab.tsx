@@ -62,7 +62,7 @@ export default function JobKitTab({ jobId, onEdit, onCount }: { jobId: string; o
           <a href={`/field/job/${jobId}`} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.12] px-3 text-[13px] font-semibold text-neutral-300 hover:text-white"><Eye size={14} /> Crew view</a>
         </div>
       </div>
-      <KitBoard needs={needs} steps={steps} dates={dates} me="Mike" onToggleNeed={toggleNeed} onToggleStep={toggleStep} onAdd={add} />
+      <KitBoard needs={needs} steps={steps} dates={dates} me="Mike" quietMine onToggleNeed={toggleNeed} onToggleStep={toggleStep} onAdd={add} />
     </div>
   );
 }

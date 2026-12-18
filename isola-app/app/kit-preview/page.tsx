@@ -39,7 +39,7 @@ export default function KitPreview() {
       <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[13px] text-amber-200">Preview copy of the Coletta wall job. Taps here save nothing.</div>
       <h1 className="text-[20px] font-bold text-white">Mike Coletta Wall Repair</h1>
       <p className="mb-3 text-sm text-neutral-400">55 Darwin Ave, Woonsocket · Tools & materials tab</p>
-      <KitBoard needs={needs} steps={steps} dates={[]} me="Mike"
+      <KitBoard needs={needs} steps={steps} dates={[]} me="Mike" quietMine
         onToggleNeed={(n, g) => setNeeds((s) => s.map((x) => (x.id === n.id ? { ...x, got: g, got_by: g ? "Mike" : null } : x)))}
         onToggleStep={(k, d) => setSteps((s) => s.map((x) => (x.id === k.id ? { ...x, done: d } : x)))}
         onAdd={async () => true} />

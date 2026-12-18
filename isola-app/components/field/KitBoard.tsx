@@ -15,9 +15,9 @@ const MONEY_RE = /\s*[,;·-]?\s*\$\s?\d[\d,]*(\.\d+)?/g;
 const PHONE_RE = /\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g;
 const shortDay = (d: string) => { const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); };
 
-export default function KitBoard({ needs, steps, dates, me, showDays = true, hideMoney = false, onToggleNeed, onToggleStep, onAdd, readOnly }: {
+export default function KitBoard({ needs, steps, dates, me, showDays = true, hideMoney = false, quietMine = false, onToggleNeed, onToggleStep, onAdd, readOnly }: {
   needs: KitNeed[]; steps: KitStep[]; dates: string[]; me?: string | null;
-  showDays?: boolean; hideMoney?: boolean; readOnly?: boolean;
+  showDays?: boolean; hideMoney?: boolean; readOnly?: boolean; quietMine?: boolean;
   onToggleNeed?: (n: KitNeed, got: boolean) => void; onToggleStep?: (s: KitStep, done: boolean) => void;
   onAdd?: (a: KitAdd) => Promise<boolean>;
 }) {
@@ -76,8 +76,8 @@ export default function KitBoard({ needs, steps, dates, me, showDays = true, hid
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <NeedSection id="kit-tools" title="Tools" icon={Wrench} kind="tool" rows={tools} hideDone={hideDone} showDate={showDays && d === "all"} me={me} clean={clean} readOnly={readOnly} onToggle={onToggleNeed} onAdd={onAdd} dates={allDates} />
-        <NeedSection id="kit-materials" title="Materials" icon={Package} kind="material" rows={mats} hideDone={hideDone} showDate={showDays && d === "all"} me={me} clean={clean} readOnly={readOnly} onToggle={onToggleNeed} onAdd={onAdd} dates={allDates} />
+        <NeedSection id="kit-tools" title="Tools" icon={Wrench} kind="tool" rows={tools} hideDone={hideDone} showDate={showDays && d === "all"} me={me} quietMine={quietMine} clean={clean} readOnly={readOnly} onToggle={onToggleNeed} onAdd={onAdd} dates={allDates} />
+        <NeedSection id="kit-materials" title="Materials" icon={Package} kind="material" rows={mats} hideDone={hideDone} showDate={showDays && d === "all"} me={me} quietMine={quietMine} clean={clean} readOnly={readOnly} onToggle={onToggleNeed} onAdd={onAdd} dates={allDates} />
       </div>
       <StepSection rows={list} hideDone={hideDone} showDate={showDays && d === "all"} readOnly={readOnly} onToggle={onToggleStep} onAdd={onAdd} dates={allDates} day={d} />
     </div>
@@ -94,8 +94,8 @@ function SectionHead({ icon: Icon, title, got, total }: { icon: any; title: stri
   );
 }
 
-function NeedSection({ id, title, icon, kind, rows, hideDone, showDate, me, clean, readOnly, onToggle, onAdd, dates }: {
-  id: string; title: string; icon: any; kind: "tool" | "material"; rows: KitNeed[]; hideDone: boolean; showDate: boolean; me?: string | null;
+function NeedSection({ id, title, icon, kind, rows, hideDone, showDate, me, quietMine, clean, readOnly, onToggle, onAdd, dates }: {
+  id: string; title: string; icon: any; kind: "tool" | "material"; rows: KitNeed[]; hideDone: boolean; showDate: boolean; me?: string | null; quietMine?: boolean;
   clean: (t?: string | null) => string; readOnly?: boolean; onToggle?: (n: KitNeed, got: boolean) => void; onAdd?: (a: KitAdd) => Promise<boolean>; dates: string[];
 }) {
   const shown = rows.filter((r) => !(hideDone && r.got));
@@ -121,9 +121,9 @@ function NeedSection({ id, title, icon, kind, rows, hideDone, showDate, me, clea
             {call ? <div className="px-4 pt-2"><CallChip phone={call} /></div> : null}
             <div className="divide-y divide-white/[0.05]">
               {list.map((r) => {
-                const m = needMeta(r); const notes = clean(m.notes); const who = m.who;
+                const m = needMeta(r); const notes = clean(m.notes); const who = quietMine && m.who.toLowerCase() === mine ? "" : m.who;
                 return (
-                  <div key={r.id} className="flex items-start gap-3 px-4 py-2.5 min-h-[56px]">
+                  <div key={r.id} className="flex items-start gap-3 px-4 py-2 min-h-[50px]">
                     <Box done={!!r.got} disabled={readOnly || !onToggle} label={r.got ? `Mark ${r.item} not ${kind === "tool" ? "packed" : "got"}` : `Mark ${r.item} ${kind === "tool" ? "packed" : "got"}`}
                       onClick={readOnly || !onToggle ? undefined : () => onToggle(r, !r.got)} />
                     <div className="min-w-0 flex-1 pt-1">
@@ -171,7 +171,7 @@ function StepSection({ rows, hideDone, showDate, readOnly, onToggle, onAdd, date
             {g.items.map((s) => {
               const t = splitPhase(s.label).text;
               return (
-                <div key={s.id} className="flex items-start gap-3 px-4 py-2.5 min-h-[56px]">
+                <div key={s.id} className="flex items-start gap-3 px-4 py-2 min-h-[50px]">
                   <Box done={s.done} disabled={readOnly || !onToggle} label={s.done ? "Mark not done" : "Mark done"} onClick={readOnly || !onToggle ? undefined : () => onToggle(s, !s.done)} />
                   <div className="min-w-0 flex-1 pt-1">
                     <div className={cn("text-[15px] leading-snug", s.done ? "text-neutral-500 line-through decoration-neutral-600" : "text-white")}>{t}</div>
