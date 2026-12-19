@@ -27,7 +27,7 @@ type Task = {
   completed_at: string | null;
 };
 
-const TIMEFRAMES = ["Short term", "Long term", "Ongoing", "Someday"];
+const TIMEFRAMES = ["Short term", "Long term", "Ongoing", "Off-season", "Someday"];
 const todayISO = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -76,7 +76,7 @@ export default function TasksTab() {
   useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
 
   const jobById = useMemo(() => Object.fromEntries(jobs.map((j) => [j.id, j])), [jobs]);
-  const sortKey = (t: Task) => (t.due_date ? "0" + t.due_date : t.timeframe === "Short term" ? "1" : t.timeframe === "Ongoing" ? "2" : t.timeframe === "Long term" ? "3" : t.timeframe === "Someday" ? "4" : "2z");
+  const sortKey = (t: Task) => (t.due_date ? "0" + t.due_date : t.timeframe === "Short term" ? "1" : t.timeframe === "Ongoing" ? "2" : t.timeframe === "Long term" ? "3" : t.timeframe === "Off-season" ? "35" : t.timeframe === "Someday" ? "4" : "2z");
   const openTasks = tasks.filter((t) => !t.done).sort((a, b) => sortKey(a).localeCompare(sortKey(b)) || PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority]);
   const doneTasks = tasks.filter((t) => t.done);
   const sections = useMemo(() => {
@@ -88,6 +88,8 @@ export default function TasksTab() {
       { key: "Short term", label: "Short term", cls: "text-white", items: [] },
       { key: "Ongoing", label: "Ongoing", cls: "text-white", items: [] },
       { key: "Long term", label: "Long term", cls: "text-white", items: [] },
+      // Off-season (12/19/26): winter shop and equipment work, done when jobs slow down.
+      { key: "Off-season", label: "Off-season", cls: "text-sky-300", items: [] },
       { key: "Someday", label: "Someday", cls: "text-neutral-300", items: [] },
       { key: "nodate", label: "No date", cls: "text-neutral-300", items: [] },
     ];
