@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { readReceipt, type Rcpt } from "@/components/partner/PartnerSubmit";
 import {
-  ArrowLeft, CalendarDays, Camera, Check, ChevronRight, Clock, Hammer, MapPin, Package, Phone, Truck, Wrench, X,
+  ArrowLeft, CalendarDays, Camera, Check, ChevronRight, Clock, FileText, Hammer, MapPin, Package, Phone, Truck, Wrench, X,
 } from "lucide-react";
 
 /* v96/v97 "Isola Nature's Frontier Job Dashboard" (Mike 11/30): public page (no login) for a job
@@ -29,7 +29,9 @@ type Entry = {
 type Job = {
   id: string; job_name: string; location: string | null; scope: string | null; phase: string;
   start_date: string | null; completed_date: string | null; next_days: string[]; entries: Entry[];
+  billing?: Billing | null;
 };
+type Billing = { state: "billed" | "not_billed"; text: string; date: string | null };
 type Fin = {
   id: string; job_name: string; location: string | null; price: number; materials: number; net: number; each: number;
   state: "pending" | "final" | "paid"; paid_date: string | null;
@@ -81,6 +83,18 @@ const when = (j: Job) =>
     : j.start_date ? `Starts ${short(j.start_date)}`
     : "Dates to be set";
 
+// v105 (Mike 12/21): billing status on each shared job. Text only, no amounts.
+function BillingLine({ b }: { b?: Billing | null }) {
+  if (!b) return null;
+  const billed = b.state === "billed";
+  return (
+    <div className={`mt-2 flex items-center gap-1.5 text-sm ${billed ? "text-emerald-300" : "text-brand"}`}>
+      <FileText size={14} className="shrink-0" />
+      <span className="font-semibold">{billed ? `Billed${b.date ? ` ${short(b.date)}` : ""}` : b.text}</span>
+    </div>
+  );
+}
+
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
     <div className="rounded-xl border border-border bg-card px-4 py-3">
@@ -126,7 +140,7 @@ function GroupBlock({ g, minus }: { g: { group: string; items: GLine[]; subtotal
 }
 
 // v103 (Mike 12/12): each split job card lists every cost line (from partner_job_items) before net profit and the halves.
-function FinCard({ f, name }: { f: Fin; name: string }) {
+function FinCard({ f, name, billing }: { f: Fin; name: string; billing?: Billing | null }) {
   const b = finBadge[f.state] ?? finBadge.pending;
   // v104 (Mike 12/12): after the split, show what each side gets back (reimbursables) and each side's final total.
   const pn = name || "Partner";
@@ -149,6 +163,7 @@ function FinCard({ f, name }: { f: Fin; name: string }) {
         <Badge variant={b.variant} className="shrink-0">{b.text}</Badge>
       </div>
       {f.location ? <div className="mt-1 inline-flex items-center gap-1.5 text-sm text-neutral-400"><MapPin size={14} />{f.location}</div> : null}
+      <BillingLine b={billing} />
       <div className="mt-3 divide-y divide-border text-sm">
         {row("Job price", money(f.price))}
         {f.lines?.length ? (
@@ -215,7 +230,7 @@ function BalanceCard({ b, name }: { b: { lines: BalLine[]; net: number }; name: 
 
 // v102 (Mike 12/11): work Isola owes the partner for on a non-split job (e.g. Homestead water testing).
 // Information only: the money is already on the running balance, so it is not added again.
-function WorkCard({ w, name }: { w: Work; name: string }) {
+function WorkCard({ w, name, billing }: { w: Work; name: string; billing?: Billing | null }) {
   const paid = w.state === "paid";
   return (
     <section className="rounded-xl border border-border bg-card p-4">
@@ -224,6 +239,7 @@ function WorkCard({ w, name }: { w: Work; name: string }) {
         <Badge variant={paid ? "success" : "warning"} className="shrink-0">{paid ? "Paid" : "Owed"}</Badge>
       </div>
       {w.location ? <div className="mt-1 inline-flex items-center gap-1.5 text-sm text-neutral-400"><MapPin size={14} />{w.location}</div> : null}
+      <BillingLine b={billing} />
       <div className="mt-3 divide-y divide-border text-sm">
         {groupLines(w.lines.map((l) => ({ group: l.label, label: l.detail || l.label, note: null, amount: l.amount }))).map((g) => (
           <GroupBlock key={g.group} g={g} />
@@ -486,6 +502,7 @@ export default function PartnerPortal({ token }: { token: string }) {
                 {job.location ? <span className="inline-flex items-center gap-1.5"><MapPin size={14} />{job.location}</span> : null}
                 <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} />{when(job)}</span>
               </div>
+              <BillingLine b={job.billing} />
               {job.scope ? (
                 <div>
                   <div className={lbl}>Scope</div>
@@ -547,8 +564,8 @@ export default function PartnerPortal({ token }: { token: string }) {
             ) : tab === "financial" && (fin.length || work.length || bal) ? (
               <div className="space-y-3">
                 {bal ? <BalanceCard b={bal} name={name} /> : null}
-                {fin.map((f) => <FinCard key={f.id} f={f} name={name} />)}
-                {work.map((w) => <WorkCard key={w.id} w={w} name={name} />)}
+                {fin.map((f) => <FinCard key={f.id} f={f} name={name} billing={jobs.find((j) => j.id === f.id)?.billing} />)}
+                {work.map((w) => <WorkCard key={w.id} w={w} name={name} billing={jobs.find((j) => j.id === w.id)?.billing} />)}
               </div>
             ) : (<>
             <div className="grid grid-cols-3 gap-3">
@@ -573,6 +590,7 @@ export default function PartnerPortal({ token }: { token: string }) {
                     {j.location ? <span className="inline-flex items-center gap-1.5"><MapPin size={14} />{j.location}</span> : null}
                     <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} />{when(j)}</span>
                   </div>
+                  <BillingLine b={j.billing} />
                   <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-sm">
                     <span className={waiting ? "font-semibold text-brand" : "text-neutral-400"}>
                       {sent ? `${sent} sent${waiting ? `, ${waiting} waiting on Mike` : ""}` : "Add hours, machines, trucks and materials"}
