@@ -31,7 +31,7 @@ type Job = {
   start_date: string | null; completed_date: string | null; next_days: string[]; entries: Entry[];
   billing?: Billing | null;
 };
-type Billing = { state: "billed" | "not_billed"; text: string; date: string | null };
+type Billing = { state: "paid" | "billed" | "not_billed"; text: string; date: string | null; billed_date?: string | null };
 type Fin = {
   id: string; job_name: string; location: string | null; price: number; materials: number; net: number; each: number;
   state: "pending" | "final" | "paid"; paid_date: string | null;
@@ -86,11 +86,14 @@ const when = (j: Job) =>
 // v105 (Mike 12/21): billing status on each shared job. Text only, no amounts.
 function BillingLine({ b }: { b?: Billing | null }) {
   if (!b) return null;
-  const billed = b.state === "billed";
+  const billed = b.state === "billed" || b.state === "paid";
+  const label = b.state === "paid"
+    ? `${b.billed_date ? `Billed ${short(b.billed_date)}, paid` : "Paid"}${b.date ? ` ${short(b.date)}` : ""}`
+    : b.state === "billed" ? `Billed${b.date ? ` ${short(b.date)}` : ""}` : b.text;
   return (
     <div className={`mt-2 flex items-center gap-1.5 text-sm ${billed ? "text-emerald-300" : "text-brand"}`}>
       <FileText size={14} className="shrink-0" />
-      <span className="font-semibold">{billed ? `Billed${b.date ? ` ${short(b.date)}` : ""}` : b.text}</span>
+      <span className="font-semibold">{label}</span>
     </div>
   );
 }
