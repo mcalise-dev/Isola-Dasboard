@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { StopCard, Empty, iso, addDays, dayLabel, type Stop } from "@/components/field/shared";
+import { useT } from "@/lib/crewLang";
+import { Box, StopCard, Empty, H, Title, iso, addDays, dayLabel, type Stop } from "@/components/field/shared";
 
 // Crew schedule: the next two weeks, day by day. Days with the crew member on them are marked "You".
 export default function FieldSchedule() {
+  const { t } = useT();
   const supabase = useMemo(() => createClient(), []);
   const [stops, setStops] = useState<Stop[] | null>(null);
   const [onlyMine, setOnlyMine] = useState(false);
@@ -19,20 +21,18 @@ export default function FieldSchedule() {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-white">Next two weeks</h1>
-        <div className="flex rounded-full border border-neutral-700 p-0.5">
+      <Title right={
+        <div className="flex shrink-0 rounded-lg border border-border bg-neutral-950 p-0.5">
           {[{ v: false, l: "Everyone" }, { v: true, l: "Just me" }].map((o) => (
-            <button key={o.l} onClick={() => setOnlyMine(o.v)} className={`rounded-full px-3 min-h-[36px] text-sm font-semibold ${onlyMine === o.v ? "bg-brand text-neutral-950" : "text-neutral-300"}`}>{o.l}</button>
+            <button key={o.l} onClick={() => setOnlyMine(o.v)} aria-pressed={onlyMine === o.v} className={`rounded-md px-3 min-h-[44px] text-[14px] font-semibold ${onlyMine === o.v ? "bg-brand text-neutral-950" : "text-neutral-300"}`}>{t(o.l)}</button>
           ))}
-        </div>
-      </div>
+        </div>}>{t("Next two weeks")}</Title>
       {stops === null ? <div className="mt-4 h-24 rounded-xl bg-neutral-900 animate-pulse" /> : null}
-      {stops && !days.length ? <div className="mt-4"><Empty title={onlyMine ? "You're not on anything yet" : "Nothing scheduled"} sub="New days show up here as soon as Mike puts them on the calendar." /></div> : null}
+      {stops && !days.length ? <div className="mt-4"><Empty title={t(onlyMine ? "You're not on anything yet" : "Nothing scheduled")} sub={t("New days show up here as soon as Mike puts them on the calendar.")} /></div> : null}
       {days.map((d) => (
-        <section key={d} className="mt-5">
-          <h2 className="mb-2 text-sm font-bold text-white">{dayLabel(d)}</h2>
-          <div className="space-y-2">{shown.filter((s) => s.entry_date === d).map((s) => <StopCard key={s.entry_id} s={s} />)}</div>
+        <section key={d}>
+          <H>{dayLabel(d)}</H>
+          <Box>{shown.filter((s) => s.entry_date === d).map((s) => <StopCard key={s.entry_id} s={s} />)}</Box>
         </section>
       ))}
     </div>

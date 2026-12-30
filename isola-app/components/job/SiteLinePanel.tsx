@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { fmtDate, todayISO } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import { compressImage, openImage } from "@/lib/image";
 import { withTimeout, firstError } from "@/lib/load";
 import { showError, showToast, undoable } from "@/components/Toaster";
 import { ask, copyText } from "@/components/Dialogs";
-import Dictate from "@/components/Dictate";
+import PostUpdate from "@/components/job/PostUpdate";
+import { isWaiting, whenLive } from "@/lib/updates";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -23,7 +24,7 @@ import { stampSafe } from "@/lib/stamp";
    box land here too (marked "From daily log"). */
 
 type Share = { token: string; created_at: string; viewed_at: string | null; last_viewed_at: string | null; view_count: number };
-type Update = { id: string; update_date: string; body: string; photo_b64: string | null; photos: string[] | null; daily_log_id: string | null; created_at: string };
+type Update = { id: string; update_date: string; body: string; photo_b64: string | null; photos: string[] | null; daily_log_id: string | null; created_at: string; publish_at: string | null };
 const updPhotos = (u: Update) => (u.photos?.length ? u.photos : u.photo_b64 ? [u.photo_b64] : []);
 
 const errMsg = (e: any) => (e?.message === "timeout" ? "No response — check your signal." : e?.message ?? String(e));
@@ -41,7 +42,6 @@ export default function SiteLinePanel({ jobId }: { jobId: string }) {
   const [share, setShare] = useState<Share | null>(null);
   const [rows, setRows] = useState<Update[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [form, setForm] = useState<{ date: string; body: string; photos: string[] }>({ date: todayISO(), body: "", photos: [] });
   const [busy, setBusy] = useState(false);
 
   async function load() {
@@ -49,7 +49,7 @@ export default function SiteLinePanel({ jobId }: { jobId: string }) {
     try {
       const [s, u] = await withTimeout(Promise.all([
         sb.from("siteline_shares").select("token,created_at,viewed_at,last_viewed_at,view_count").eq("job_id", jobId).maybeSingle(),
-        sb.from("siteline_updates").select("id,update_date,body,photo_b64,photos,daily_log_id,created_at").eq("job_id", jobId)
+        sb.from("siteline_updates").select("id,update_date,body,photo_b64,photos,daily_log_id,created_at,publish_at").eq("job_id", jobId)
           .order("update_date", { ascending: false }).order("created_at", { ascending: false }),
       ]));
       const e = firstError(s, u);
@@ -88,19 +88,6 @@ export default function SiteLinePanel({ jobId }: { jobId: string }) {
     if (error) return showError("Couldn't turn it off: " + error.message);
     setShare(null);
     showToast("SiteLine link turned off");
-  }
-
-  async function post() {
-    if (!form.body.trim() && !form.photos.length) return showError("Write what got done today, or add photos.");
-    setBusy(true);
-    const { error } = await sb.from("siteline_updates").insert({
-      job_id: jobId, update_date: form.date || todayISO(), body: form.body.trim(), photo_b64: form.photos[0] ?? null, photos: form.photos,
-    });
-    setBusy(false);
-    if (error) return showError("Couldn't post: " + error.message);
-    setForm({ date: todayISO(), body: "", photos: [] });
-    showToast(share ? "Posted to SiteLine" : "Saved — make a link to share it");
-    load();
   }
 
   function remove(u: Update) {
@@ -150,37 +137,8 @@ export default function SiteLinePanel({ jobId }: { jobId: string }) {
 
         <SectionTitle>Post an update</SectionTitle>
         <Card className="space-y-3 p-4">
-          <Field label="Date"><Input type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} /></Field>
-          <Field label="What got done (the client reads this)">
-            <div className="space-y-2">
-              <Textarea rows={4} placeholder="Chipped out loose mortar along the north side and repointed about 20 feet. Back Thursday to finish." value={form.body}
-                onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} />
-              <Dictate hasText={!!form.body} onText={(t) => setForm((f) => ({ ...f, body: f.body + t }))} />
-            </div>
-          </Field>
-          <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-border text-sm text-neutral-300">
-            <ImagePlus size={16} /> {form.photos.length ? `${form.photos.length} photo${form.photos.length === 1 ? "" : "s"} attached — tap to add more` : "Add photos of the work (optional)"}
-            <input type="file" accept="image/*" multiple className="hidden"
-              onChange={async (e) => {
-                const files = Array.from(e.target.files ?? []); e.currentTarget.value = "";
-                const ps: string[] = [];
-                for (const f of files) ps.push(await stampSafe(await compressImage(f)));
-                setForm((x) => ({ ...x, photos: [...x.photos, ...ps].slice(0, 12) }));
-              }} />
-          </label>
-          {form.photos.length ? (
-            <div className="flex flex-wrap gap-1.5">
-              {form.photos.map((src, i) => (
-                <button key={i} type="button" title="Remove photo" onClick={() => setForm((x) => ({ ...x, photos: x.photos.filter((_, k) => k !== i) }))} className="relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt="" className="h-16 w-16 rounded-md border border-border object-cover" />
-                  <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-neutral-900 text-[10px] text-white">✕</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <p className="text-xs text-neutral-500">Dollar amounts are stripped out before the client sees an update.</p>
-          <Button className="h-11 w-full" onClick={post} disabled={busy}>{busy ? "Posting…" : "Post update"}</Button>
+          <p className="text-sm text-neutral-400">You see a preview first. It goes live on the client's page at 6 PM.</p>
+          <PostUpdate jobId={jobId} jobName="Client page and crew app" start="client" className="h-11 w-full" onPosted={load} />
         </Card>
       </section>
 
@@ -197,6 +155,7 @@ export default function SiteLinePanel({ jobId }: { jobId: string }) {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-semibold text-white">{fmtDate(u.update_date)}</span>
                       {u.daily_log_id ? <Badge variant="muted">From daily log</Badge> : null}
+                      {isWaiting(u.publish_at) ? <Badge variant="warning">Goes live {whenLive(u.publish_at!)}</Badge> : null}
                     </div>
                     <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-300">{u.body}</p>
                   </div>
