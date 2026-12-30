@@ -1,15 +1,15 @@
 // THM snow log: the rules, kept free of React so they can be tested on their own.
 export type Site = { id: string; route: string; seq: number; address: string; note?: string | null; is_shop: boolean; active: boolean; lat?: number | null; lng?: number | null };
-export type Kind = "salt_lot" | "salt_walk" | "clear_lot" | "clear_walk" | "fill_sander" | "load_bags";
-export type Log = { id: string; kind: Kind; site_id: string | null; shift_id: string | null; storm_id: string | null; driver: string; amount: "full" | "half" | null; note?: string | null; at: string };
-export type Shift = { id: string; driver: string; truck: string | null; started_at: string; ended_at: string | null; paused_at: string | null; paused_ms: number };
+export type Kind = "salt_lot" | "salt_walk" | "clear_lot" | "clear_walk" | "fill_sander" | "load_bags" | "empty_sander";
+export type Log = { id: string; kind: Kind; site_id: string | null; shift_id: string | null; storm_id: string | null; driver: string; amount: "full" | "half" | null; note?: string | null; at: string; truck?: string | null; lat?: number | null; lng?: number | null; accuracy_m?: number | null };
+export type Shift = { id: string; driver: string; truck: string | null; started_at: string; ended_at: string | null; paused_at: string | null; paused_ms: number; notes?: string | null };
 export type Storm = { id: string; started_at: string; ended_at: string | null };
 export type Work = "salt" | "clear";
 
 export const KIND_LABEL: Record<Kind, string> = {
   salt_lot: "Parking lot(s) salted", salt_walk: "Walkways salted",
   clear_lot: "Parking lot(s) cleared", clear_walk: "Walkways cleared",
-  fill_sander: "Sander filled", load_bags: "Bags loaded",
+  fill_sander: "Sander filled", load_bags: "Bags loaded", empty_sander: "Sander emptied",
 };
 export const lotOf = (w: Work): Kind => (w === "salt" ? "salt_lot" : "clear_lot");
 export const walkOf = (w: Work): Kind => (w === "salt" ? "salt_walk" : "clear_walk");
@@ -90,3 +90,36 @@ export const TRUCKS: { group: string; tone: "or" | ""; list: Truck[] }[] = [
     { no: "15", name: "2017 Ford F150" },
   ] },
 ];
+
+const truckName = (no: string | null | undefined) => {
+  const t = TRUCKS.flatMap((g) => g.list).find((x) => x.no === no);
+  return no ? `#${no}${t ? ` ${t.name}` : ""}` : "";
+};
+const n = (c: number, one: string, many = one + "s") => `${c} ${c === 1 ? one : many}`;
+/** Plain-text record of a shift, by property in the order they were reached. Made to be copied or texted. */
+export function shiftReport(s: Shift, all: Log[], sites: Site[], now: number): string {
+  const logs = [...all].sort((a, b) => +new Date(a.at) - +new Date(b.at));
+  const name = (id: string | null) => sites.find((x) => x.id === id)?.address ?? "Property";
+  const trucks = [...new Set([...logs.map((l) => l.truck), s.truck].filter(Boolean))].map(truckName);
+  const paused = Number(s.paused_ms || 0) + (s.paused_at && !s.ended_at ? now - +new Date(s.paused_at) : 0);
+  const out = [
+    `THM Snow: ${s.driver}, ${mmdd(s.started_at)}`,
+    `${hhmm(s.started_at)} to ${s.ended_at ? hhmm(s.ended_at) : "now"} · ${dur(shiftMs(s, now))} worked${paused >= 60000 ? ` · ${dur(paused)} paused` : ""}`,
+  ];
+  if (trucks.length) out.push(`Truck ${trucks.join(", then ")}`);
+  for (const [w, title] of [["salt", "SALTED"], ["clear", "CLEARED"]] as [Work, string][]) {
+    const mine = logs.filter((l) => isWork(l.kind, w));
+    if (!mine.length) continue;
+    const lots = mine.filter((l) => l.kind === lotOf(w)).length;
+    out.push("", `${title}: ${n(new Set(mine.map((l) => l.site_id)).size, "property", "properties")} · ${n(lots, "lot")} · ${n(mine.length - lots, "walkway")}`);
+    for (const id of new Set(mine.map((l) => l.site_id))) {
+      const each = mine.filter((l) => l.site_id === id).map((l) => `  ${l.kind === lotOf(w) ? "Parking lot(s)" : "Walkways"} · ${hhmm(l.at)}${l.amount ? ` · ${l.amount}` : ""}${l.note ? ` · ${l.note}` : ""}`);
+      out.push(name(id), ...each);
+    }
+  }
+  const fills = logs.filter((l) => !l.site_id);
+  if (fills.length) { out.push("", "FILL-UPS / EMPTIES"); for (const l of fills) out.push(`${hhmm(l.at)}  ${KIND_LABEL[l.kind]}${l.note ? ` · ${l.note}` : ""}`); }
+  if (s.notes) out.push("", "NOTES", s.notes);
+  if (!logs.length) out.push("", "Nothing logged.");
+  return out.join("\n");
+}

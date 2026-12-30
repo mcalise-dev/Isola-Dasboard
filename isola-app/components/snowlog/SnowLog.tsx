@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { pendingCount } from "@/lib/offlineQueue";
-import { ask } from "@/components/Dialogs";
+import { ask, copyText } from "@/components/Dialogs";
 import {
-  KIND_LABEL, TRUCKS, checks, dur, hhmm, isWork, lotOf, mmdd, nearest, nextUp, optionText, shiftMs, stops, street, walkOf,
+  KIND_LABEL, TRUCKS, checks, dur, hhmm, isWork, lotOf, mmdd, nearest, nextUp, optionText, shiftMs, shiftReport, stops, street, walkOf,
   type Check, type Kind, type Log, type Shift, type Site, type Storm, type Work,
 } from "@/lib/snowLog";
 
@@ -42,8 +42,10 @@ export default function SnowLog() {
   const [dir, setDir] = useState("");
   const [fix, setFix] = useState<Log | null>(null);
   const [fixShift, setFixShift] = useState<Shift | null>(null);
+  const [ending, setEnding] = useState(false);
   const [setup, setSetup] = useState(false);
   const [truckOpen, setTruckOpen] = useState(false);
+  const [report, setReport] = useState<{ s: Shift; logs: Log[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const ref = useRef(d); ref.current = d;
   const pickRef = useRef(pick); pickRef.current = pick;
@@ -131,7 +133,7 @@ export default function SnowLog() {
   function choose(id: string) { setPick(id); pickRef.current = id; setVia("hand"); setClearAt(null); setHalf(false); }
 
   async function log(kind: Kind) {
-    const fill = kind === "fill_sander" || kind === "load_bags";
+    const fill = !isWork(kind, "salt") && !isWork(kind, "clear");
     if (!fill && !site) return;
     const where = fill ? "fill" : "work";
     const same = d.logs.find((l) => l.kind === kind && l.site_id === (fill ? null : site!.id) && Date.now() - +new Date(l.at) < 120000);
@@ -139,7 +141,7 @@ export default function SnowLog() {
     const row: Log = {
       id: crypto.randomUUID(), kind, site_id: fill ? null : site!.id, shift_id: shift?.id ?? null,
       storm_id: isWork(kind, "clear") ? storm?.id ?? null : null, driver: d.driver,
-      amount: isWork(kind, "salt") ? (half ? "half" : "full") : null, note: null, at: new Date().toISOString(),
+      amount: isWork(kind, "salt") ? (half ? "half" : "full") : null, note: null, at: new Date().toISOString(), truck: shift?.truck ?? null,
     };
     setClearAt(null);
     const name = `${KIND_LABEL[kind]}${row.amount === "half" ? " (half)" : ""}${fill ? "" : " · " + street(site!.address)} · ${hhmm(row.at)}`;
@@ -149,12 +151,15 @@ export default function SnowLog() {
     setBusy(false);
     if (r !== "ok" && r !== "queued") { drop("logs", row.id); return tell({ where, text: `Not saved. ${r}. Tap again.`, tone: "bad" }); }
     tell({ where, text: r === "ok" ? `✓ ${name}` : `✓ Saved on phone, will sync · ${name}`, tone: r });
-    if (fill) return;
-    if (pickRef.current === row.site_id) setClearAt(Date.now() + CLEAR_MS);
-    // learn where this property is, so GPS can bring it up next time
+    if (!fill && pickRef.current === row.site_id) setClearAt(Date.now() + CLEAR_MS);
+    // keep where the phone was with the entry, and learn the property's spot so GPS can bring it up
     place().then((p) => {
-      if (!p || p.coords.accuracy > 60) return;
+      if (!p) return;
       const at = { lat: p.coords.latitude, lng: p.coords.longitude };
+      const got = { ...at, accuracy_m: Math.round(p.coords.accuracy) };
+      setD((x) => ({ ...x, logs: x.logs.map((l) => (l.id === row.id ? { ...l, ...got } : l)) }));
+      sb.from("snowlog_logs").update(got).eq("id", row.id).then(() => {});
+      if (fill || p.coords.accuracy > 60) return;
       setD((x) => ({ ...x, sites: x.sites.map((s) => (s.id === row.site_id ? { ...s, ...at } : s)) }));
       sb.from("snowlog_sites").update(at).eq("id", row.site_id!).then(() => {});
     });
@@ -172,10 +177,20 @@ export default function SnowLog() {
   const start = (truck: string) => saveShift({ id: crypto.randomUUID(), driver: d.driver, truck, started_at: new Date().toISOString(), ended_at: null, paused_at: null, paused_ms: 0 }, `Clocked in · Truck #${truck}`);
   const resumed = (s: Shift, t: number): Shift => ({ ...s, paused_ms: Number(s.paused_ms) + (s.paused_at ? t - +new Date(s.paused_at) : 0), paused_at: null });
   const pause = () => shift && saveShift(shift.paused_at ? resumed(shift, Date.now()) : { ...shift, paused_at: new Date().toISOString() }, shift.paused_at ? "Back on the clock" : "Paused");
-  async function end() {
-    if (!shift || !(await ask({ title: "End your shift?", body: `${dur(shiftMs(shift, Date.now()))} on the clock.`, confirm: "End shift", danger: true }))) return;
+  async function end(notes: string) {
+    if (!shift) return "";
     const t = Date.now();
-    saveShift({ ...resumed(shift, t), ended_at: new Date(t).toISOString() }, "Shift ended");
+    const done: Shift = { ...resumed(shift, t), ended_at: new Date(t).toISOString(), notes: notes.trim() || null };
+    if (!(await saveShift(done, "Shift ended"))) return "Not saved. Try again.";
+    setEnding(false); openReport(done);
+    return "";
+  }
+  async function openReport(s: Shift) {
+    const mine = ref.current.logs.filter((l) => l.shift_id === s.id);
+    if (Date.now() - +new Date(s.started_at) < 13 * 86400000) return setReport({ s, logs: mine });
+    const { data, error } = await sb.from("snowlog_logs").select("*").eq("shift_id", s.id);
+    if (error) return void ask({ title: "Couldn't load that shift", body: error.message, confirm: "OK" });
+    setReport({ s, logs: (data as Log[]) ?? [] });
   }
   async function stormTo(on: boolean) {
     if (!on && !(await ask({ title: "End this storm?", body: "The clearing checklist closes. Your logs stay.", confirm: "End storm" }))) return;
@@ -209,7 +224,7 @@ export default function SnowLog() {
 
   const siteName = (id: string | null) => d.sites.find((s) => s.id === id)?.address ?? "Property";
   const chip = (l: Log) => (
-    <button key={l.id} className="chip" onClick={() => setFix(l)}>{KIND_LABEL[l.kind]} · {hhmm(l.at)}{l.amount === "half" ? " · half" : ""}{l.note ? ` · ${l.note}` : ""}</button>
+    <button key={l.id} className="chip" onClick={() => setFix(l)}>{KIND_LABEL[l.kind]} · {now - +new Date(l.at) > 18 * 3600000 ? `${mmdd(l.at)} ` : ""}{hhmm(l.at)}{l.amount === "half" ? " · half" : ""}{l.note ? ` · ${l.note}` : ""}</button>
   );
 
   const workCard = () => {
@@ -244,6 +259,7 @@ export default function SnowLog() {
             <span className="mut">Next up · {next.route}</span><br /><span className="cond" style={{ fontSize: 24 }}>{next.address}</span>
           </button>
         ) : d.sites.length ? <p>Every property is done in the last {d.hours} hour{d.hours === 1 ? "" : "s"}.</p> : null}
+        {!shift ? <p className="mut">You're not on the clock. This will save without a shift.</p> : null}
         <Line where="work" />
         {clearAt ? (
           <div className="row"><span className="mut">Moving on in {left}s</span>
@@ -295,7 +311,7 @@ export default function SnowLog() {
                   <button className="txt" style={{ padding: 0 }} onClick={() => setTruckOpen(true)}>{shift.truck ? `Truck #${shift.truck} · change` : "Pick a truck"}</button>
                 </div>
                 <div className="stack" style={{ width: 124 }}>
-                  <button className="big sm rd" disabled={busy} onClick={end}>End</button>
+                  <button className="big sm rd" disabled={busy} onClick={() => setEnding(true)}>End</button>
                   <button className="big sm" disabled={busy} onClick={pause}>{shift.paused_at ? "Resume" : "Pause"}</button>
                 </div>
               </div>
@@ -319,10 +335,11 @@ export default function SnowLog() {
         {ready && !err && tab === "salt" ? (<>
           {workCard()}
           <section className="card b stack">
-            <h2>Salt fill-up</h2>
+            <h2>Salt fill-up / empty</h2>
             <div className="two">
               <button className="big or sm" disabled={busy} onClick={() => log("fill_sander")}>Sander</button>
               <button className="big sm" disabled={busy} onClick={() => log("load_bags")}>Bags</button>
+              <button className="big gy sm wide" disabled={busy} onClick={() => log("empty_sander")}>Emptied sander</button>
             </div>
             <Line where="fill" />
             {mine.some((l) => !l.site_id) ? <div className="chips">{mine.filter((l) => !l.site_id).map(chip)}</div> : null}
@@ -347,8 +364,11 @@ export default function SnowLog() {
 
         {ready && !err && tab === "logs" ? (<>
           <h2>My logs</h2>
+          {(() => { const loose = d.logs.filter((l) => !l.shift_id); return loose.length ? (
+            <section className="card stack"><div><h3 style={{ fontSize: 22 }}>Off the clock</h3><p className="mut">Logged with no shift running, last 14 days. Tap an entry to fix it.</p></div>{shiftLog(loose)}</section>
+          ) : null; })()}
           {d.shifts.length ? d.shifts.map((s) => (
-            <ShiftCard key={s.id} s={s} now={now} logs={d.logs} sb={sb} view={shiftLog} onFix={() => setFixShift(s)} />
+            <ShiftCard key={s.id} s={s} now={now} logs={d.logs} sb={sb} view={shiftLog} onFix={() => setFixShift(s)} onReport={() => openReport(s)} />
           )) : <p className="mut">Your shifts show up here once you clock in.</p>}
         </>) : null}
       </main>
@@ -376,6 +396,15 @@ export default function SnowLog() {
           </div>
         ))}
       </Sheet> : null}
+      {ending && shift ? <EndShift worked={dur(shiftMs(shift, now))} notes={shift.notes ?? ""} end={end} close={() => setEnding(false)} /> : null}
+      {report ? (() => { const text = shiftReport(report.s, report.logs, d.sites, now); return (
+        <Sheet title="Shift report" close={() => setReport(null)}>
+          <pre className="rep">{text}</pre>
+          <div className="two">
+            <button className="big sm gr" onClick={() => { if (navigator.share) navigator.share({ text }).catch(() => {}); else copyText(text, "Report copied"); }}>Share</button>
+            <button className="big sm" onClick={() => copyText(text, "Report copied")}>Copy</button>
+          </div>
+        </Sheet>); })() : null}
       {setup ? <Sheet title="Settings" close={() => setSetup(false)}>
         <p style={{ fontWeight: 600 }}>Keep the ✅ next to a property for</p>
         <div className="seg" role="group" aria-label="Check mark hours">{[1, 2, 3, 4].map((h) => <button key={h} aria-pressed={d.hours === h} onClick={() => setHours(h)}>{h} hr</button>)}</div>
@@ -397,7 +426,7 @@ function Sheet({ title, close, children }: { title: string; close: () => void; c
 
 function FixLog({ l, sites, close, save, remove }: { l: Log; sites: Site[]; close: () => void; save: (l: Log) => Promise<string>; remove: () => Promise<string> }) {
   const [r, setR] = useState(l); const [t, setT] = useState(toLocal(l.at)); const [sure, setSure] = useState(false); const [msg, setMsg] = useState("");
-  const swap: Kind[] = l.site_id ? (isWork(l.kind, "salt") ? ["salt_lot", "salt_walk"] : ["clear_lot", "clear_walk"]) : ["fill_sander", "load_bags"];
+  const swap: Kind[] = l.site_id ? (isWork(l.kind, "salt") ? ["salt_lot", "salt_walk"] : ["clear_lot", "clear_walk"]) : ["fill_sander", "load_bags", "empty_sander"];
   return (
     <Sheet title="Fix entry" close={close}>
       <label className="f">What<select className="line" value={r.kind} onChange={(e) => setR({ ...r, kind: e.target.value as Kind })}>{swap.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
@@ -412,18 +441,31 @@ function FixLog({ l, sites, close, save, remove }: { l: Log; sites: Site[]; clos
   );
 }
 
+function EndShift({ worked, notes, end, close }: { worked: string; notes: string; end: (n: string) => Promise<string>; close: () => void }) {
+  const [v, setV] = useState(notes); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  return (
+    <Sheet title="End your shift?" close={close}>
+      <p>{worked} on the clock.</p>
+      <label className="f">Shift notes<textarea className="line" rows={3} value={v} onChange={(e) => setV(e.target.value)} /></label>
+      {msg ? <p className="say bad">{msg}</p> : null}
+      <button className="big sm rd" disabled={busy} onClick={async () => { setBusy(true); const m = await end(v); if (m) { setMsg(m); setBusy(false); } }}>End shift</button>
+    </Sheet>
+  );
+}
+
 function FixShift({ s, close, save }: { s: Shift; close: () => void; save: (s: Shift) => Promise<string> }) {
   const [a, setA] = useState(toLocal(s.started_at)); const [b, setB] = useState(s.ended_at ? toLocal(s.ended_at) : "");
-  const [p, setP] = useState(String(Math.round(Number(s.paused_ms) / 60000))); const [msg, setMsg] = useState("");
+  const [p, setP] = useState(String(Math.round(Number(s.paused_ms) / 60000))); const [nt, setNt] = useState(s.notes ?? ""); const [msg, setMsg] = useState("");
   return (
     <Sheet title="Fix shift" close={close}>
       <label className="f">Clocked in<input className="line" type="datetime-local" value={a} onChange={(e) => setA(e.target.value)} /></label>
       {s.ended_at ? <label className="f">Clocked out<input className="line" type="datetime-local" value={b} onChange={(e) => setB(e.target.value)} /></label> : null}
       <label className="f">Minutes paused<input className="line" inputMode="numeric" value={p} onChange={(e) => setP(e.target.value.replace(/\D/g, ""))} /></label>
+      <label className="f">Shift notes<textarea className="line" rows={3} value={nt} onChange={(e) => setNt(e.target.value)} /></label>
       {msg ? <p className="say bad">{msg}</p> : null}
       <button className="big sm gr" onClick={async () => {
         if (!a || (s.ended_at && !b)) return setMsg("Fill in both times.");
-        const row = { ...s, started_at: a === toLocal(s.started_at) ? s.started_at : new Date(a).toISOString(), ended_at: !s.ended_at ? null : b === toLocal(s.ended_at) ? s.ended_at : new Date(b).toISOString(), paused_ms: p === String(Math.round(Number(s.paused_ms) / 60000)) ? s.paused_ms : Number(p || 0) * 60000 };
+        const row = { ...s, notes: nt.trim() || null, started_at: a === toLocal(s.started_at) ? s.started_at : new Date(a).toISOString(), ended_at: !s.ended_at ? null : b === toLocal(s.ended_at) ? s.ended_at : new Date(b).toISOString(), paused_ms: p === String(Math.round(Number(s.paused_ms) / 60000)) ? s.paused_ms : Number(p || 0) * 60000 };
         if (+new Date(row.ended_at ?? Date.now()) < +new Date(row.started_at)) return setMsg("Clock out has to be after clock in.");
         setMsg(await save(row));
       }}>Save</button>
@@ -431,7 +473,7 @@ function FixShift({ s, close, save }: { s: Shift; close: () => void; save: (s: S
   );
 }
 
-function ShiftCard({ s, now, logs, sb, view, onFix }: { s: Shift; now: number; logs: Log[]; sb: ReturnType<typeof createClient>; view: (l: Log[]) => React.ReactNode; onFix: () => void }) {
+function ShiftCard({ s, now, logs, sb, view, onFix, onReport }: { s: Shift; now: number; logs: Log[]; sb: ReturnType<typeof createClient>; view: (l: Log[]) => React.ReactNode; onFix: () => void; onReport: () => void }) {
   const [old, setOld] = useState<Log[] | null>(null);
   const [open, setOpen] = useState(false);
   const recent = now - +new Date(s.started_at) < 13 * 86400000;
@@ -443,8 +485,8 @@ function ShiftCard({ s, now, logs, sb, view, onFix }: { s: Shift; now: number; l
         <div><h3 style={{ fontSize: 22 }}>{mmdd(s.started_at)} · {hhmm(s.started_at)} to {s.ended_at ? hhmm(s.ended_at) : "now"}</h3><p className="mut">{[s.truck ? `Truck #${s.truck}` : null, recent ? `${mine.length} entr${mine.length === 1 ? "y" : "ies"}` : null].filter(Boolean).join(" · ")}</p></div>
         <div className="cond" style={{ fontSize: 26 }}>{dur(shiftMs(s, now))}</div>
       </div>
-      <div><button className="txt" style={{ paddingLeft: 0 }} onClick={() => setOpen(!open)}>{open ? "Hide log" : "View log"}</button><button className="txt" onClick={onFix}>Fix times</button></div>
-      {open ? view(mine) : null}
+      <div><button className="txt" style={{ paddingLeft: 0 }} onClick={() => setOpen(!open)}>{open ? "Hide log" : "View log"}</button><button className="txt" onClick={onReport}>Report</button><button className="txt" onClick={onFix}>Fix shift</button></div>
+      {open ? <>{view(mine)}{s.notes ? <p><span className="mut">Shift notes</span><br />{s.notes}</p> : null}</> : null}
     </section>
   );
 }

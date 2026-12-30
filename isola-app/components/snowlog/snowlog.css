@@ -3,7 +3,7 @@
 .sl{--bg:#11161c;--card:#1a212b;--well:#10151b;--line:#2b3542;--fg:#fff;--mut:#a3afbd;--or:#f36f21;--bl:#5e9ddb;--gr:#52cb8b;--rd:#c62323;
  min-height:100dvh;background:var(--bg);color:var(--fg);padding-bottom:calc(84px + env(safe-area-inset-bottom));font-size:16px;line-height:1.35}
 .sl *{box-sizing:border-box}
-.sl button,.sl select,.sl input{font:inherit;color:inherit}
+.sl button,.sl select,.sl input,.sl textarea{font:inherit;color:inherit}
 .sl button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .sl button:disabled{opacity:.5}
 .sl :focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -24,7 +24,7 @@
 .sl .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sl .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sl .big{border:0;border-radius:11px;min-height:96px;padding:10px;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:24px;line-height:1.15;color:#0b0f14!important;background:var(--bl);width:100%}
-.sl .big.or{background:var(--or)}.sl .big.gr{background:var(--gr)}.sl .big.rd{background:var(--rd);color:#fff!important}.sl .big.sm{min-height:56px;font-size:21px}
+.sl .big.or{background:var(--or)}.sl .big.gy{background:#66727f;color:#fff!important}.sl .big.gr{background:var(--gr)}.sl .big.rd{background:var(--rd);color:#fff!important}.sl .big.sm{min-height:56px;font-size:21px}
 .sl .truck{display:block;width:100%;min-height:58px;padding:10px 16px;border:0;border-radius:11px;text-align:left;background:var(--bl);color:#0b0f14;font-weight:700;font-size:18px}
 .sl .truck.or{background:var(--or)}.sl .truck small{display:block;font-size:14px;font-weight:600}
 .sl .truck[aria-current]{box-shadow:inset 0 0 0 3px #fff}
@@ -53,4 +53,5 @@
 .sl .ov{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center}
 .sl .sheet{background:var(--card);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:92dvh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 .sl .sheet input{font-size:17px}
+.sl .rep{margin:0;white-space:pre-wrap;font:inherit;font-size:15px;line-height:1.5;background:var(--well);border:1px solid var(--line);border-radius:10px;padding:14px;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.sl *{animation:none!important;transition:none!important}}
