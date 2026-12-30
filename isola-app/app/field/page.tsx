@@ -168,7 +168,7 @@ function VisitCard({ v }: { v: Visit }) {
         <div className="text-[18px] font-semibold leading-tight text-white">{v.job_name}</div>
         {v.location ? <div className="mt-1 flex items-start gap-1.5 text-[15px] leading-snug text-neutral-200"><MapPin size={16} className="mt-0.5 shrink-0 text-brand" />{v.location}</div> : null}
         <div className="mt-1 text-[13px] text-neutral-400">
-          {tr("Day {a} of {b}", { a: v.day_no, b: v.day_count })}{v.work_type ? ` · ${v.work_type}` : ""}{v.phase ? <> · <span className={v.phase.mine ? "font-semibold text-brand" : ""}>{v.phase.name}{v.phase.mine ? ` (${tr("you're on it")})` : ""}</span></> : null}
+          {tr("Day {a} of {b}", { a: v.day_no, b: v.day_count })}{v.phase ? <> · <span className={v.phase.mine ? "font-semibold text-brand" : ""}>{v.phase.name}{v.phase.mine ? ` (${tr("you're on it")})` : ""}</span></> : null}
         </div>
         {v.crew ? <div className="mt-1 flex items-center gap-1.5 text-[13px] text-neutral-400"><Users size={14} className="shrink-0 text-neutral-500" /><span className="truncate">{v.crew}</span></div> : null}
         {v.notes ? <div className="mt-2 rounded-lg bg-amber-300/[0.09] px-3 py-2 text-[14px] leading-snug text-amber-100">{v.notes}</div> : null}
