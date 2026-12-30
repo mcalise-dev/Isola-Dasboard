@@ -26,7 +26,7 @@ export default function FieldSchedule() {
           {[{ v: false, l: "Everyone" }, { v: true, l: "Just me" }].map((o) => (
             <button key={o.l} onClick={() => setOnlyMine(o.v)} aria-pressed={onlyMine === o.v} className={`rounded-md px-3 min-h-[44px] text-[14px] font-semibold ${onlyMine === o.v ? "bg-brand text-neutral-950" : "text-neutral-300"}`}>{t(o.l)}</button>
           ))}
-        </div>}>{t("Next two weeks")}</Title>
+        </div>}>{t("Schedule")}</Title>
       {stops === null ? <div className="mt-4 h-24 rounded-xl bg-neutral-900 animate-pulse" /> : null}
       {stops && !days.length ? <div className="mt-4"><Empty title={t(onlyMine ? "You're not on anything yet" : "Nothing scheduled")} sub={t("New days show up here as soon as Mike puts them on the calendar.")} /></div> : null}
       {days.map((d) => (

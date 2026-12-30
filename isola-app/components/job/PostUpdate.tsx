@@ -25,11 +25,11 @@ const EMPTY: Draft = { body: "", photos: [] };
 const MAX: Record<Who, number> = { client: 12, crew: 6 };
 const missing = (e: any) => e && (e.code === "42P01" || e.code === "PGRST205" || e.code === "PGRST202");
 
-export default function PostUpdate({ jobId, jobName, start, className, onPosted }: { jobId: string; jobName: string; start?: Who; className?: string; onPosted?: () => void }) {
+export default function PostUpdate({ jobId, jobName, start, className, short, onPosted }: { short?: boolean; jobId: string; jobName: string; start?: Who; className?: string; onPosted?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" className={className} onClick={() => setOpen(true)}><Megaphone size={15} /> Post an update</Button>
+      <Button size="sm" className={className} onClick={() => setOpen(true)}><Megaphone size={15} />{short ? <><span className="sm:hidden">Update</span><span className="max-sm:hidden">Post an update</span></> : " Post an update"}</Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent title="Post an update" aria-describedby={undefined} className="md:w-[560px]">
           {open ? <Body jobId={jobId} jobName={jobName} start={start} close={() => setOpen(false)} onPosted={onPosted} /> : null}
@@ -92,11 +92,11 @@ function Body({ jobId, jobName, start, close, onPosted }: { jobId: string; jobNa
     setBusy(true);
     const done: Who[] = [];
     if (on.client && goLive) {
-      const { error } = await sb.from("siteline_updates").insert({ job_id: jobId, update_date: date || todayISO(), body: d.client.body.trim(), photo_b64: d.client.photos[0] ?? null, photos: d.client.photos, publish_at: goLive });
+      const { error } = await sb.from("siteline_updates").insert({ job_id: jobId, update_date: date || todayISO(), body: text.client, photo_b64: d.client.photos[0] ?? null, photos: d.client.photos, publish_at: goLive });
       if (error) showError("Couldn't save the client update: " + error.message); else done.push("client");
     }
     if (on.crew) {
-      const { error } = await sb.from("crew_updates").insert({ job_id: jobId, body: d.crew.body.trim(), photos: d.crew.photos });
+      const { error } = await sb.from("crew_updates").insert({ job_id: jobId, body: text.crew, photos: d.crew.photos });
       if (error) showError(missing(error) ? "Crew updates aren't switched on yet, so the crew didn't get this." : "Couldn't post to the crew: " + error.message); else done.push("crew");
     }
     setBusy(false);
@@ -138,7 +138,7 @@ function Body({ jobId, jobName, start, close, onPosted }: { jobId: string; jobNa
               <Thumbs photos={d.client.photos} />
             </div>
             <p className="mt-2 text-[14px] text-neutral-200">Goes live <b className="font-semibold text-white">{goLive ? whenLive(goLive) : ""}</b>. You can remove it before then.</p>
-            {text.client !== d.client.body.trim() ? <p className="mt-1 text-[13px] text-amber-300">Dollar amounts were taken out.</p> : null}
+            {text.client !== d.client.body.trim() ? <p className="mt-1 text-[13px] text-amber-300">Dollar amounts were taken out, so read it once more.</p> : null}
             {link === false ? <p className="mt-1 text-[13px] text-amber-300">This job has no client page yet. The update is saved, and shows once you make a link under Proposal, SiteLine.</p> : null}
           </section>
         ) : null}
