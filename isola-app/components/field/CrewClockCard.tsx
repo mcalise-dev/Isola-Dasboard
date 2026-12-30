@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { locale, useT } from "@/lib/crewLang";
+import { noSignal } from "@/lib/crewSaved";
 import { Check, PencilLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -34,19 +35,21 @@ export default function CrewClockCard({ onChange, todayIds = [], jobId }: { onCh
   const [, tick] = useState(0);
   const [thm, setThm] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [down, setDown] = useState(false); // the clock couldn't be read; never guess whether they're on it
 
   // THM partner (Tyler) doesn't clock in, so no time clock for him
   useEffect(() => { supabase.rpc("crew_is_thm").then(({ data }) => setThm(!!data)); }, []);
 
   async function load() {
     const { data, error } = await supabase.rpc("crew_clock_status");
-    if (error) { setMsg("Couldn't load your clock: " + error.message); setSt({ open: null, jobs: [], today_hours: 0 }); return; }
+    if (error) { setDown(true); return; }
+    setDown(false);
     const s = data as Status;
     setSt(s);
     if (jobId) setPick(s.jobs.some((x) => x.id === jobId) ? jobId : "");
     else if (!pick && s.jobs.length === 1) setPick(s.jobs[0].id);
   }
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { load(); window.addEventListener("online", load); return () => window.removeEventListener("online", load); /* eslint-disable-next-line */ }, []);
   useEffect(() => {
     if (!st?.open) return;
     const iv = setInterval(() => tick((n) => n + 1), 1000);
@@ -61,7 +64,7 @@ export default function CrewClockCard({ onChange, todayIds = [], jobId }: { onCh
     const { data, error } = await supabase.rpc("crew_clock_in", { p_job: pick, p_note: note.trim() || null });
     setBusy(false);
     const r: any = data;
-    if (error || !r?.ok) { flash(error ? "Couldn't clock in: " + error.message : t(ERR[r?.error] ?? "Couldn't clock in.")); load(); return; }
+    if (error || !r?.ok) { flash(error ? t(noSignal(error) ? "No signal. Check your clock when you're back on." : "Couldn't clock in.") : t(ERR[r?.error] ?? "Couldn't clock in.")); load(); return; }
     setNote(""); flash(t("Clocked in")); load(); onChange?.();
   }
 
@@ -70,11 +73,17 @@ export default function CrewClockCard({ onChange, todayIds = [], jobId }: { onCh
     const { data, error } = await supabase.rpc("crew_clock_out", { p_note: note.trim() || null });
     setBusy(false);
     const r: any = data;
-    if (error || !r?.ok) { flash(error ? "Couldn't clock out: " + error.message : t(ERR[r?.error] ?? "Couldn't clock out.")); load(); return; }
+    if (error || !r?.ok) { flash(error ? t(noSignal(error) ? "No signal. Check your clock when you're back on." : "Couldn't clock out.") : t(ERR[r?.error] ?? "Couldn't clock out.")); load(); return; }
     setNote(""); flash(t("Clocked out — {n} hrs", { n: Number(r.hours).toFixed(2) })); load(); onChange?.();
   }
 
   if (thm) return null;
+  if (down && !st) return (
+    <section aria-label="My time clock" className="mt-3 flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+      <p role="status" className="min-w-0 flex-1 text-[15px] text-neutral-200">{t("The clock needs signal. Clock in when you have a bar.")}</p>
+      <button type="button" onClick={load} className="min-h-[44px] shrink-0 rounded-lg border border-white/[0.14] px-3 text-[14px] font-semibold text-white">{t("Try again")}</button>
+    </section>
+  );
   if (!st) return <div className={cn("mt-3 rounded-xl skeleton", jobId ? "h-20" : "h-32")} />;
   const open = st.open;
   if (jobId && !open && !msg && !st.jobs.some((x) => x.id === jobId)) return null;

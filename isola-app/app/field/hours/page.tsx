@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { locale, useT } from "@/lib/crewLang";
-import { Empty, H, Rows, Title, iso, addDays } from "@/components/field/shared";
+import { Empty, H, NotLoaded, Rows, Title, iso, addDays } from "@/components/field/shared";
 import CrewClockCard from "@/components/field/CrewClockCard";
 
 // A crew member's own clock punches, plus their balance owed (job, date, amount — no rates).
@@ -16,12 +16,13 @@ export default function FieldHours() {
   const supabase = useMemo(() => createClient(), []);
   const [rows, setRows] = useState<Punch[] | null>(null);
   const [owed, setOwed] = useState<{ items: { job: string; date: string; amount: number }[]; total: number } | null>(null);
+  const [bad, setBad] = useState(false);
   const thisMon = weekStart(new Date());
   const lastMon = addDays(thisMon, -7);
 
   function reload() {
-    supabase.rpc("crew_hours", { p_from: iso(lastMon), p_to: iso(new Date()) }).then(({ data }) => setRows((data as Punch[]) ?? []));
-    supabase.rpc("crew_balance_owed").then(({ data }) => setOwed((data as any) ?? null));
+    supabase.rpc("crew_hours", { p_from: iso(lastMon), p_to: iso(new Date()) }).then(({ data, error }) => { setBad(!!error); if (!error) setRows((data as Punch[]) ?? []); });
+    supabase.rpc("crew_balance_owed").then(({ data, error }) => { if (!error) setOwed((data as any) ?? null); });
   }
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, []);
 
@@ -36,7 +37,8 @@ export default function FieldHours() {
     <div>
       <Title>{tr("My hours")}</Title>
       <CrewClockCard onChange={reload} />
-      {rows === null ? <div className="mt-3 h-16 rounded-xl skeleton" /> : (
+      {bad ? <NotLoaded retry={reload} /> : null}
+      {rows === null ? bad ? null : <div className="mt-3 h-16 rounded-xl skeleton" /> : (
         <div className={`mt-3 grid ${owed ? "grid-cols-2" : "grid-cols-1"} divide-x divide-border overflow-hidden rounded-xl border border-border bg-card`}>
           <div className="px-3.5 py-2"><div className="text-[13px] text-neutral-400">{tr("This week")}</div><div className="text-xl font-semibold tabular-nums text-white">{tr("{n} hrs", { n: weekHrs(thisMon).toFixed(1) })}</div></div>
           {owed ? <div className="px-3.5 py-2"><div className="text-[13px] text-neutral-400">{tr("Balance owed")}</div><div className="text-xl font-semibold tabular-nums text-amber-300">{usd(owed.total)}</div></div> : null}

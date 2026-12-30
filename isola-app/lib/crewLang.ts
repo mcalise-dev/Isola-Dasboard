@@ -28,6 +28,8 @@ const ES: Record<string, string> = {
   "Show all {n}": "Ver todo ({n})", "Show fewer": "Ver menos",
   // job page
   Back: "Atrás", "From Mike": "De Mike", "Update from Mike": "Aviso de Mike", "Update {n}: ": "Aviso {n}: ", "This job isn't open to the crew right now.": "Este trabajo no está abierto ahora.", "Ask Mike if you need it.": "Pregúntale a Mike si lo necesitas.",
+  "The clock needs signal. Clock in when you have a bar.": "El reloj necesita señal. Marca entrada cuando tengas señal.", "No signal. Check your clock when you're back on.": "Sin señal. Revisa tu reloj cuando vuelva la señal.",
+  "This page couldn't load. Check your signal.": "No se pudo cargar. Revisa tu señal.",
   "No signal. Saved at {n}.": "Sin señal. Guardado a las {n}.", "No signal, and this job isn't saved on your phone yet.": "Sin señal, y este trabajo no está guardado en tu teléfono.", "Try again": "Intentar de nuevo",
   "Whole job": "Todo el trabajo", "Before the job": "Antes del trabajo", "Other days": "Otros días", Close: "Cerrar", "Nothing to do this day.": "Nada por hacer este día.", "Mike hasn't added any steps yet.": "Mike no ha puesto pasos todavía.",
   "Add something": "Agregar algo", "What needs doing?": "¿Qué falta por hacer?", Add: "Agregar", "Tools to bring": "Herramientas que llevar", "All done": "Todo listo", "{a} of {b}": "{a} de {b}", "You bring": "Tú lo traes", "{n} brings": "Lo trae {n}", "From {n}": "De {n}",
