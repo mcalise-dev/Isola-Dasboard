@@ -66,7 +66,7 @@ export default function ClientPortals() {
     const waiting = acc.filter((a) => !a.claimed_at && new Date(a.invite_expires_at) > new Date()).length;
     const ways = [
       mine.length ? n(mine.length, "private page") : null,
-      c.email ? `signs in by email${link?.last_viewed_at ? `, last ${when(link.last_viewed_at)}` : ""}` : null,
+      c.email ? link?.last_viewed_at ? `signed in by email ${when(link.last_viewed_at)}` : "can sign in by email" : null,
       joined ? `${n(joined, "person", "people")} joined by invite` : null,
       waiting ? n(waiting, "invite") + " waiting" : null,
     ].filter(Boolean) as string[];
@@ -94,7 +94,7 @@ export default function ClientPortals() {
                         {p.active ? null : <Badge variant="muted" className="shrink-0">Off</Badge>}
                       </span>
                       <span className="block text-[13px] text-neutral-400">{n(on, "job")} · {p.view_count ? `opened ${n(p.view_count, "time")}${p.last_viewed_at ? `, last ${when(p.last_viewed_at)}` : ""}` : "never opened"}</span>
-                      <span className={mail ? "block text-[13px] text-neutral-400" : "block text-[13px] text-amber-300"}>{mail ? `${n(mail, "person", "people")} on the update email` : "Nobody on the update email"}</span>
+                      <span className={mail || !p.active ? "block text-[13px] text-neutral-400" : "block text-[13px] text-amber-300"}>{mail ? `${n(mail, "person", "people")} on the update email` : "Nobody on the update email"}</span>
                     </span>
                   </button>
                   <Button variant="ghost" size="icon" aria-label={`Copy ${personOf(p)}'s link`} title="Copy link" disabled={!p.active} onClick={() => copyText(portalUrl(p.token), "Link copied")}><Copy size={16} /></Button>

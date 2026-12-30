@@ -21,6 +21,14 @@ const first = (s?: string | null) => (s ?? "").trim().split(/\s+/)[0] ?? "";
 const list = (js: PJob[]) => js.slice(0, 6).map((j) => `• ${nameOf(j)}`).join("\n") + (js.length > 6 ? `\nand ${js.length - 6} more` : "");
 const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
 
+const Head = ({ children, sub }: { children: React.ReactNode; sub?: string }) => (
+  <div className="mb-2"><h3 className="text-[15px] font-semibold text-white">{children}</h3>{sub ? <p className="text-[13px] text-neutral-400">{sub}</p> : null}</div>
+);
+const Chip = ({ children, onX, label }: { children: React.ReactNode; onX: () => void; label: string }) => (
+  <span className="inline-flex max-w-full items-center rounded-lg border border-border pl-2.5 text-sm text-neutral-200"><span className="truncate">{children}</span>
+    <button onClick={onX} aria-label={`Remove ${label}`} className="flex h-9 w-9 shrink-0 items-center justify-center text-neutral-500 hover:text-white"><X size={15} /></button></span>
+);
+
 export default function PortalEditor({ sb, data, portal, customer, onClose, onSaved }: { sb: any; data: PortalData; portal: Portal | null; customer?: any; onClose: () => void; onSaved: () => void }) {
   const [row, setRow] = useState<Portal | null>(portal);
   const start = useMemo<Draft>(() => row ? (Object.fromEntries(KEYS.map((k) => [k, row[k]])) as Draft) : {
@@ -114,14 +122,6 @@ export default function PortalEditor({ sb, data, portal, customer, onClose, onSa
     onClose();
   }
 
-  const Head = ({ children, sub }: { children: React.ReactNode; sub?: string }) => (
-    <div className="mb-2"><h3 className="text-[15px] font-semibold text-white">{children}</h3>{sub ? <p className="text-[13px] text-neutral-400">{sub}</p> : null}</div>
-  );
-  const Chip = ({ children, onX, label }: { children: React.ReactNode; onX: () => void; label: string }) => (
-    <span className="inline-flex max-w-full items-center rounded-lg border border-border pl-2.5 text-sm text-neutral-200"><span className="truncate">{children}</span>
-      <button onClick={onX} aria-label={`Remove ${label}`} className="flex h-9 w-9 shrink-0 items-center justify-center text-neutral-500 hover:text-white"><X size={15} /></button></span>
-  );
-
   return (
     <Sheet open onOpenChange={(o) => { if (!o) close(); }}>
       <SheetContent title={row ? `${personOf(row)}'s page` : "New client page"} aria-describedby={undefined}>
@@ -174,7 +174,7 @@ export default function PortalEditor({ sb, data, portal, customer, onClose, onSa
                         <div className="text-sm font-semibold text-white">{nameOf(j)}</div>
                         <div className="text-[13px] text-neutral-400">{off ? <span className="text-amber-300">Not showing, its client page is off</span> : pending ? "Shows as Pending" : `Shows as ${phaseOf(j)}`}{mixed && j.customer ? ` · ${j.customer}` : ""}</div>
                       </div>
-                      <Button variant="ghost" size="sm" onClick={() => set({ pending_job_ids: pending ? without(f.pending_job_ids, j.id) : withIt(f.pending_job_ids, j.id) })}>{pending ? "Not pending" : "Pending"}</Button>
+                      {j.status === "complete" && !pending ? null : <Button variant="ghost" size="sm" onClick={() => set({ pending_job_ids: pending ? without(f.pending_job_ids, j.id) : withIt(f.pending_job_ids, j.id) })}>{pending ? "Not pending" : "Mark pending"}</Button>}
                       <Button variant="ghost" size="icon" aria-label={`Hide ${nameOf(j)}`} title="Take off their page" onClick={() => hide(j)}><Eye size={16} /></Button>
                     </div>
                   );
