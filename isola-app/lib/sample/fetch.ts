@@ -39,7 +39,10 @@ export const sampleFetch: typeof fetch = async (input, init) => {
   if (path.includes("/auth/v1/")) return reply({ message: "Sample preview" }, 401);
   if (!path.includes("/rest/v1/")) return reply({ message: "Not in the sample preview" }, 404);
   const name = path.split("/rest/v1/")[1];
-  if (name.startsWith("rpc/")) return reply(rpc[name.slice(4)] ?? null);
+  if (name.startsWith("rpc/")) {
+    const f = rpc[name.slice(4)]; let a: any = {}; try { a = JSON.parse(typeof init?.body === "string" ? init.body : "{}"); } catch { /* none */ }
+    try { return reply((typeof f === "function" ? f(a) : f) ?? null); } catch (e: any) { return reply({ code: "P0001", message: e.message }, 400); }
+  }
   const table = (db[name] = db[name] ?? []);
   const select = url.searchParams.get("select") ?? "*";
   const hit = (r: any) => [...url.searchParams.entries()].every(([k, v]) => SKIP.has(k) || k.includes(".") || test(r, k, v));
