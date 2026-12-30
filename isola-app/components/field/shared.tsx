@@ -106,7 +106,7 @@ export function Empty({ title, sub }: { title: string; sub?: string }) {
 export const Title = ({ children, sub, right }: { children: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) => (
   <div className="flex items-center gap-3">
     <div className="min-w-0 flex-1">
-      <h1 className="text-xl font-semibold leading-tight text-white">{children}</h1>
+      <h1 className="text-xl font-semibold leading-tight text-white first-letter:uppercase">{children}</h1>
       {sub ? <p className="text-[13px] text-neutral-400">{sub}</p> : null}
     </div>
     {right}

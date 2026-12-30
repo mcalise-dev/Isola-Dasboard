@@ -56,9 +56,12 @@ export default function JobKitTab({ jobId, onEdit, onCount }: { jobId: string; o
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-[17px] font-semibold text-white">Tools, materials & checklist</h2>
-        <div className="ml-auto flex gap-2">
-          {onEdit ? <button onClick={onEdit} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.12] px-3 text-[13px] font-semibold text-neutral-300 hover:text-white"><Pencil size={13} /> Edit details</button> : null}
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">Fill it in once</h2>
+          <p className="text-[13px] text-neutral-400">The crew sees these lists on their phones.</p>
+        </div>
+        <div className="flex gap-2">
+          {onEdit ? <button onClick={onEdit} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.12] px-3 text-[13px] font-semibold text-neutral-300 hover:text-white"><Pencil size={13} /> Edit</button> : null}
           <a href={`/field/job/${jobId}`} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.12] px-3 text-[13px] font-semibold text-neutral-300 hover:text-white"><Eye size={14} /> Crew view</a>
         </div>
       </div>

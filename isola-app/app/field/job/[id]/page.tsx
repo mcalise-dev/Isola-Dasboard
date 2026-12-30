@@ -104,7 +104,7 @@ export default function FieldJob() {
       return { id: k.id, list: "checklist" as const, group: phase ? phaseTitle(phase) : "", title: text, done: !!k.done, time: k.work_time ? fmtTime(k.work_time) : "", warn: isHeadsUp(text), you: mine(k.assignee),
         sub: k.done && k.done_by ? t("Done by {n}", { n: k.done_by }) : [k.assignee && !mine(k.assignee) ? k.assignee : "", k.added_by && k.added_by !== "Mike" ? t("added by {n}", { n: k.added_by }) : ""].filter(Boolean).join(" · ") };
     }),
-    ...tasks.map((k) => ({ id: k.id, list: "tasks" as const, group: t("From Mike"), title: k.title, done: !!k.done, sub: k.due_date ? t("By {n}", { n: dayShort(k.due_date) }) : "" })),
+    ...tasks.map((k) => ({ id: k.id, list: "tasks" as const, group: t("Tasks from Mike"), title: k.title, done: !!k.done, sub: k.due_date ? t("By {n}", { n: dayShort(k.due_date) }) : "" })),
     ...punch.map((p) => ({ id: p.id, list: "punch" as const, group: t("Punch list"), title: p.item, done: !!p.done, sub: [p.priority === "high" ? t("High priority") : "", p.due_date ? t("By {n}", { n: dayShort(p.due_date) }) : "", p.notes].filter(Boolean).join(" · ") })),
   ];
   const needItems = (list: "tools" | "materials", rows: any[]): Item[] => rows.filter(needIn).map((x) => {
