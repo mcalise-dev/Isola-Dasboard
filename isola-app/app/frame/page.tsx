@@ -31,8 +31,11 @@ export default function Frame() {
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     try { localStorage.setItem("isola-theme", q.get("t") ?? "dark"); ["isola.jobs.view", "isola.jobs.mode", "isola.nav.open", "isola.nav.shut"].forEach((k) => localStorage.removeItem(k)); } catch {}
-    setS({ p: (q.get("p") ?? "/home").split(","), w: Number(q.get("w")) || 390, h: Number(q.get("h")) || 844, c: (q.get("c") ?? "").split("|").filter(Boolean) });
+    setS({ p: (q.get("p") ?? "/home").split(",").map((x) => x.replace(/^j(\d+)/, (_, n) => `/jobs/10000000-0000-4000-8000-${n.padStart(12, "0")}`)), w: Number(q.get("w")) || 390, h: Number(q.get("h")) || 844, c: (q.get("c") ?? "").split("|").filter(Boolean) });
   }, []);
-  if (!s) return null;
-  return <div style={{ display: "flex", gap: 14, alignItems: "flex-start", background: "#26292d" }}>{s.p.map((p) => <One key={p} p={p} w={s.w} h={s.h} c={s.c} />)}</div>;
+  // the frames load a moment later and the Vercel toolbar is hidden, so pictures stay clean
+  const [go, setGo] = useState(false);
+  useEffect(() => { const t = window.setTimeout(() => setGo(true), 1500); return () => window.clearTimeout(t); }, []);
+  if (!s || !go) return <style>{"vercel-live-feedback{display:none!important}"}</style>;
+  return <div style={{ display: "flex", overflow: "hidden", gap: 14, alignItems: "flex-start", background: "#26292d" }}><style>{"vercel-live-feedback{display:none!important}"}</style>{s.p.map((p) => <One key={p} p={p} w={s.w} h={s.h} c={s.c} />)}</div>;
 }
