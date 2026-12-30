@@ -37,6 +37,19 @@ export const sampleFetch: typeof fetch = async (input, init) => {
   const h = new Headers(init?.headers ?? (isReq ? (input as Request).headers : undefined));
   const path = url.pathname;
   if (path.includes("/auth/v1/")) return reply({ message: "Sample preview" }, 401);
+  if (path.endsWith("/functions/v1/crew-accounts")) {
+    // same checks as the real function, on made-up people; a password is checked for length and then forgotten
+    const b = JSON.parse(String(init?.body ?? "{}")); const L = db.app_users; const bad = (m: string) => reply({ error: m }, 400);
+    const me = L.find((x) => x.user_id === b.user_id && x.role === "crew");
+    const nm = String(b.username ?? me?.username ?? "").toLowerCase().replace(/[^a-z0-9._-]/g, "");
+    if (b.action !== "status" && L.some((x) => x.username === nm && x !== me)) return bad(`"${nm}" is already used`);
+    if (b.password && b.password.length < 8) return bad("Password needs at least 8 characters");
+    if (b.action === "create") { L.push({ user_id: newId(), role: "crew", worker_id: b.worker_id, username: nm, active: true }); return reply({ ok: true, username: nm }); }
+    if (!me) return bad("Crew login not found");
+    if (b.action === "update") { me.username = nm; return reply({ ok: true, username: nm, signed_out: true }); }
+    if (b.action === "on" || b.action === "off") { me.active = b.action === "on"; return reply({ ok: true }); }
+    return reply({ ok: true, banned: !me.active, last_sign_in_at: new Date(Date.now() - 86400000).toISOString() });
+  }
   if (!path.includes("/rest/v1/")) return reply({ message: "Not in the sample preview" }, 404);
   const name = path.split("/rest/v1/")[1];
   if (name.startsWith("rpc/")) {

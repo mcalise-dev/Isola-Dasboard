@@ -109,6 +109,8 @@ db.tasks.forEach((t: any, i: number) => { t.crew_visible = i === 3 || i === 4; }
 db.tasks.push({ id: newId(), title: "Take a photo of the finished forms", job_id: jid(1), due_date: day(0), priority: "medium", done: false, crew_visible: true, timeframe: null, auto_key: null, completed_at: null, created_at: ts(-1) });
 db.punch_list.push({ id: newId(), job_id: jid(1), item: "Touch up the side wall", title: "Touch up the side wall", done: false, due_date: null, priority: null, notes: null, created_at: ts(-1) } as any); db.punch_list.shift();
 db.job_places = [{ id: newId(), job_id: jid(1), kind: "disposal", label: "Dump", name: "Sample Transfer Station", address: "9 Example Road, Exampletown", phone: "401-555-0199", notes: "Closes at 3", sort: 0 }, { id: newId(), job_id: jid(1), kind: "pickup", label: "Pickup", name: "Sample Supply Co", address: "40 Example Avenue, Exampletown", phone: null, notes: null, sort: 1 }];
+db.workers.push({ id: newId(), name: "Sam", is_owner: false, is_thm: false, active: true, rate: 30, rate_type: "hourly" });
+db.app_users = [["Alex", "alex"], ["Robin", "robin"]].map(([n, username]) => ({ user_id: newId(), role: "crew", worker_id: db.workers.find((w) => w.name === n)!.id, username, active: true }));
 db.crew_updates = [{ id: newId(), job_id: jid(1), body: "Truck is set for 9. Be there by 7 so the forms are checked before it shows up.", photos: [swatch("#5B6B73", "#8C8C84")], created_at: new Date(new Date().setHours(6, 40, 0, 0)).toISOString() }];
 db.siteline_updates = [{ id: newId(), job_id: jid(1), update_date: day(-1), body: "We removed the old front steps and hauled the debris away. Forms go in next.", photo_b64: null, photos: [], daily_log_id: null, created_at: ts(-1, 16), publish_at: ts(-1, 18), notified_at: null }];
 db.siteline_shares = [{ job_id: jid(1), token: "sample", created_at: ts(-10), viewed_at: ts(-1), last_viewed_at: ts(-1), view_count: 4 }];
@@ -121,10 +123,11 @@ const openPunch = () => db.time_clock.find((t) => !t.clock_out) as any;
 const hrs = (t: any) => (new Date(t.clock_out ?? Date.now()).getTime() - new Date(t.clock_in).getTime()) / 3600000;
 const pt = (n: number, h: number, len: number, j: number) => { const a = new Date(ts(n, h)); return { id: newId(), job_id: jid(j), clock_in: a.toISOString(), clock_out: new Date(a.getTime() + len * 3600000).toISOString(), note: null }; };
 db.time_clock.push(pt(-1, 7, 8, 1), pt(-2, 7, 8.5, 1), pt(-5, 7, 7, 13), pt(-6, 7, 8, 13));
+db.time_clock.forEach((t) => { t.worker_id = db.workers.find((w) => w.name === "Alex")!.id; });
 const setRow = (t: string, id: string, p: any) => { Object.assign(db[t].find((r) => r.id === id) ?? {}, p); return null; };
 const money = [{ job: "Labor · 8 hrs", date: "Harborview Front Steps · Sample day 1", amount: 360 }, { job: "Labor · 8.5 hrs", date: "Harborview Front Steps · Sample day 2", amount: 382.5 }];
 const pinJobs = () => db.jobs.filter((j) => j.status === "progress").map((j) => ({ id: j.id, label: j.job_name, location: j.location }));
-const clockIn = (j: string) => { if (openPunch()) return { ok: false, error: "already_in" }; db.time_clock.push({ id: newId(), job_id: j, clock_in: new Date().toISOString(), clock_out: null } as any); return { ok: true }; };
+const clockIn = (j: string) => { if (openPunch()) return { ok: false, error: "already_in" }; db.time_clock.push({ id: newId(), worker_id: db.workers.find((w) => w.name === "Alex")!.id, job_id: j, clock_in: new Date().toISOString(), clock_out: null } as any); return { ok: true }; };
 const clockOut = () => { const o = openPunch(); if (!o) return { ok: false, error: "not_in" }; o.clock_out = new Date().toISOString(); return { ok: true, hours: hrs(o) }; };
 const todayHrs = () => Number(db.time_clock.filter((t) => t.clock_in.slice(0, 10) === new Date().toISOString().slice(0, 10)).reduce((a, t) => a + hrs(t), 0).toFixed(2));
 

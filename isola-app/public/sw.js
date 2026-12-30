@@ -43,7 +43,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.open(STATIC).then(async (c) => (await c.match(req)) || fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; })));
     return;
   }
-  if (url.pathname.startsWith("/cal/") || url.pathname.startsWith("/p/") || url.pathname.startsWith("/clock")) return;
+  if (url.pathname.startsWith("/cal/") || url.pathname.startsWith("/p/")) return;
   if (url.pathname.startsWith("/login")) { e.waitUntil(caches.delete(DATA)); return; }
 
   if (req.mode === "navigate" || req.headers.get("RSC") === "1") e.respondWith(networkFirst(req, DATA));

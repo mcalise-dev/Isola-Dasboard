@@ -441,7 +441,7 @@ function AppSection() {
             <p className="mt-3 text-sm text-neutral-400">Labor rates and crew logins live on Crew &amp; time.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button variant="outline" asChild>
-                <Link href="/crew"><HardHat size={16} /> Crew &amp; time</Link>
+                <Link href="/crew#logins"><HardHat size={16} /> Crew logins</Link>
               </Button>
               <Button variant="outline" onClick={signOut}><LogOut size={16} /> Sign out</Button>
             </div>

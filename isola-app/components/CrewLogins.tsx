@@ -1,154 +1,146 @@
 "use client";
+// v4.4 crew app logins; v108: one line per person, and one sheet to change their login name, password or both.
+// Everything goes through the crew-accounts server function, which checks that the owner is asking. Passwords are
+// only ever sent to be set: an existing one can't be read by anyone, this page included.
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { showToast, showError } from "@/components/Toaster";
-import { KeyRound, UserPlus, Power, Eye } from "lucide-react";
 import { ask, copyText } from "@/components/Dialogs";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input, Field } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SectionTitle } from "@/components/ui/bits";
+import { cn } from "@/lib/utils";
+import { ChevronRight, Copy, Eye, Power, RefreshCw } from "lucide-react";
 
-// v4.4: crew app logins, managed from Crew & time. Creating / resetting / turning off a
-// login goes through the crew-accounts edge function (owner-only). Crew sign in with just
-// the login name, and see only: schedule + job details (no prices), punch list + tasks
-// Mike marks for crew, and their own hours.
+type Login = { user_id: string; worker_id: string | null; username: string; active: boolean };
+const WORDS = ["stone", "brick", "slab", "rebar", "grout", "mortar", "gravel", "trowel", "level", "footing", "anchor", "chisel", "ledger", "girder", "screed", "paver"];
+function suggest() {
+  const r = crypto.getRandomValues(new Uint32Array(4));
+  return `${WORDS[r[0] % WORDS.length]}-${WORDS[r[1] % WORDS.length]}-${WORDS[r[2] % WORDS.length]}-${10 + (r[3] % 90)}`;
+}
+const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9._-]/g, "");
+
 export default function CrewLogins({ workers }: { workers: any[] }) {
-  const supabase = useMemo(() => createClient(), []);
-  const [logins, setLogins] = useState<any[]>([]);
+  const sb = useMemo(() => createClient(), []);
+  const [logins, setLogins] = useState<Login[] | null>(null);
   const [status, setStatus] = useState<Record<string, { banned: boolean; last?: string | null }>>({});
-  const [form, setForm] = useState<{ mode: "create" | "reset"; worker: any; login?: any } | null>(null);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ username: string; password: string } | null>(null);
+  const [who, setWho] = useState<any | null>(null);
 
   async function call(body: any) {
-    const { data, error } = await supabase.functions.invoke("crew-accounts", { body });
+    const { data, error } = await sb.functions.invoke("crew-accounts", { body });
     if (error) {
       let msg = error.message;
-      try { const j = await (error as any).context?.json?.(); if (j?.error) msg = j.error; } catch {}
+      try { const j = await (error as any).context?.json?.(); if (j?.error) msg = j.error; } catch { /* keep the first message */ }
       throw new Error(msg);
     }
     return data;
   }
-
   async function load() {
-    const { data } = await supabase.from("app_users").select("user_id,role,worker_id,username,active").eq("role", "crew");
-    setLogins(data ?? []);
+    const { data } = await sb.from("app_users").select("user_id,worker_id,username,active").eq("role", "crew");
+    const l = (data as Login[]) ?? [];
+    setLogins(l);
     const st: Record<string, any> = {};
-    await Promise.all((data ?? []).map(async (l: any) => {
-      try { const r = await call({ action: "status", user_id: l.user_id }); st[l.user_id] = { banned: r.banned || !l.active, last: r.last_sign_in_at }; } catch {}
-    }));
+    await Promise.all(l.map(async (x) => { try { const r = await call({ action: "status", user_id: x.user_id }); st[x.user_id] = { banned: r.banned || !x.active, last: r.last_sign_in_at }; } catch { /* shown without a last sign-in */ } }));
     setStatus(st);
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
-  function suggest() {
-    const words = ["stone", "brick", "slab", "rebar", "grout", "mortar", "gravel", "trowel", "level", "footing"];
-    const w = () => words[Math.floor(Math.random() * words.length)];
-    return `${w()}-${w()}-${Math.floor(10 + Math.random() * 89)}`;
-  }
+  const crew = workers.filter((w) => !w.is_owner && w.active);
+  const of = (w: any) => logins?.find((x) => x.worker_id === w.id);
+  const off = (l?: Login) => !!l && (!l.active || !!status[l.user_id]?.banned);
+  const without = logins ? crew.filter((w) => !of(w)) : [];
 
-  function open(mode: "create" | "reset", worker: any, login?: any) {
-    setForm({ mode, worker, login });
-    setUsername(login?.username ?? String(worker.name ?? "").toLowerCase().replace(/[^a-z0-9]/g, ""));
-    setPassword(suggest());
-    setDone(null);
-  }
+  return (
+    <section id="logins" className="scroll-mt-24">
+      <SectionTitle right={<a href="/field" className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-neutral-300 hover:text-white"><Eye size={15} /> See what crew see</a>}>Crew logins</SectionTitle>
+      <p className="mb-2 text-sm text-neutral-400">Each person signs in with their own name and password, and clocks in and out on their page.</p>
+      {without.length ? <p className="mb-2 text-sm text-amber-300">No login yet: {without.map((w) => w.name).join(", ")}. They can't clock in until you give them one.</p> : null}
+      <Card className="divide-y divide-border overflow-hidden">
+        {crew.map((w) => {
+          const l = of(w), last = l ? status[l.user_id]?.last : null;
+          return (
+            <button key={w.id} onClick={() => setWho(w)} disabled={!logins} className="flex min-h-[54px] w-full items-center gap-3 px-4 py-2 text-left hover:bg-white/[0.03]">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold text-white">{w.name}</span>
+                <span className="block truncate text-[13px] text-neutral-400">
+                  {!logins ? "…" : !l ? "No login yet" : <>Signs in as <b className="font-semibold text-neutral-200">{l.username}</b>{off(l) ? <span className="text-red-300"> · turned off</span> : last ? ` · last in ${new Date(last).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</>}
+                </span>
+              </span>
+              <span className={cn("shrink-0 text-sm font-semibold", l ? "text-neutral-300" : "text-brand")}>{l ? "Change" : "Give login"}</span>
+              <ChevronRight size={16} className="shrink-0 text-neutral-600" />
+            </button>
+          );
+        })}
+      </Card>
+      <Dialog open={!!who} onOpenChange={(o) => { if (!o) setWho(null); }}>
+        {who ? <Editor key={who.id} worker={who} login={of(who)} isOff={off(of(who))} call={call} reload={load} close={() => setWho(null)} /> : null}
+      </Dialog>
+    </section>
+  );
+}
 
-  async function submit() {
-    if (!form) return;
+function Editor({ worker, login, isOff, call, reload, close }: { worker: any; login?: Login; isOff: boolean; call: (b: any) => Promise<any>; reload: () => void; close: () => void }) {
+  const [name, setName] = useState(login?.username ?? clean(String(worker.name ?? "").split(" ")[0]));
+  const [pw, setPw] = useState(login ? "" : suggest());
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ username: string; password: string; old?: boolean } | null>(null);
+  const renamed = !!login && name !== login.username;
+  const ok = name.length >= 2 && (login ? (renamed || !!pw) && (!pw || pw.length >= 8) : pw.length >= 8);
+  const site = typeof window !== "undefined" ? window.location.origin : "";
+
+  async function save() {
     setBusy(true);
     try {
-      if (form.mode === "create") await call({ action: "create", worker_id: form.worker.id, username, password });
-      else await call({ action: "reset", user_id: form.login.user_id, password });
-      setDone({ username: form.mode === "create" ? username : form.login.username, password });
-      load();
+      const r = login ? await call({ action: "update", user_id: login.user_id, username: name, ...(pw ? { password: pw } : {}) }) : await call({ action: "create", worker_id: worker.id, username: name, password: pw });
+      setDone({ username: r?.username ?? name, password: pw, old: !!login && r?.signed_out === false });
+      reload();
     } catch (e: any) { showError(e.message); }
     setBusy(false);
   }
-
-  async function toggle(login: any, on: boolean) {
-    if (!on && !(await ask({ title: `Turn off ${login.username}'s login?`, body: "They're signed out and can't get back in until you turn it on.", confirm: "Turn off", danger: true }))) return;
-    try { await call({ action: on ? "on" : "off", user_id: login.user_id }); showToast(on ? "Login turned on" : "Login turned off"); load(); }
+  async function power() {
+    if (!login) return;
+    if (!isOff && !(await ask({ title: `Turn off ${worker.name}'s login?`, body: "They can't sign in or clock in until you turn it back on. Their hours stay.", confirm: "Turn off", danger: true }))) return;
+    try { await call({ action: isOff ? "on" : "off", user_id: login.user_id }); showToast(isOff ? "Login turned on" : "Login turned off"); reload(); close(); }
     catch (e: any) { showError(e.message); }
   }
 
-  const crew = workers.filter((w) => !w.is_owner && w.active);
-  const inp = "w-full rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-100 px-3 min-h-[44px] text-base focus:outline-none focus:ring-2 focus:ring-neutral-400";
-  const btn = "inline-flex items-center gap-1.5 rounded-lg border border-neutral-600 px-3 min-h-[36px] text-sm font-semibold text-white";
+  if (done) return (
+    <DialogContent aria-describedby={undefined}>
+      <DialogHeader><DialogTitle>Give {worker.name} this</DialogTitle></DialogHeader>
+      <div className="space-y-1 rounded-xl border border-border p-3 text-[15px] text-neutral-200">
+        <div>Go to: <b className="text-white">{site}</b></div>
+        <div>Name: <b className="text-white">{done.username}</b></div>
+        <div>Password: <b className="text-white">{done.password || "same as before"}</b></div>
+      </div>
+      {done.password ? <p className="text-sm text-neutral-400">Copy it now. It can't be shown again, only changed.</p> : null}
+      {login ? <p className={cn("text-sm", done.old ? "text-amber-300" : "text-neutral-400")}>{done.old ? "Saved, but their old phones may stay signed in for a while. Turn the login off and on to be sure." : "Their old sign-ins are ended, so they need to sign in again."}</p> : null}
+      <div className="grid grid-cols-2 gap-2">
+        <Button className="h-12" onClick={() => copyText(`Isola crew app: ${site}\nName: ${done.username}${done.password ? `\nPassword: ${done.password}` : ""}`, "Copied")}><Copy size={16} /> Copy</Button>
+        <Button variant="outline" className="h-12" onClick={close}>Done</Button>
+      </div>
+    </DialogContent>
+  );
 
   return (
-    <div className="rounded-xl border border-white/[0.07] bg-neutral-900 px-3.5 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-sm font-semibold text-neutral-300">Crew app logins</div>
-        <a href="/field" className="inline-flex items-center gap-1 text-sm text-neutral-300 hover:text-white"><Eye size={15} /> See what crew see</a>
-      </div>
-      <p className="mt-1 text-sm text-neutral-400">Crew see the schedule, job addresses, scope, photos, the punch list, tasks you mark for crew, their own hours, and their own balance owed (job, date, amount). They never see prices, job costs, customers or pay rates.</p>
-      <div className="mt-2.5 divide-y divide-neutral-800">
-        {crew.map((w) => {
-          const l = logins.find((x) => x.worker_id === w.id);
-          const st = l ? status[l.user_id] : undefined;
-          const off = !!st?.banned || (l && !l.active);
-          return (
-            <div key={w.id} className="flex items-center gap-2 py-2.5">
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-white">{w.name}</div>
-                <div className="text-xs text-neutral-400">
-                  {l ? <>Login: <span className="text-neutral-200 font-semibold">{l.username}</span>{off ? <span className="text-red-300"> · turned off</span> : st?.last ? ` · last in ${new Date(st.last).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : " · never signed in"}</> : "No app login"}
-                </div>
-              </div>
-              {l ? (
-                <>
-                  <button onClick={() => open("reset", w, l)} className={btn}><KeyRound size={15} /> New password</button>
-                  <button onClick={() => toggle(l, !!off)} aria-label={off ? "Turn on" : "Turn off"} className={`${btn} ${off ? "" : "text-red-300 border-red-900"}`}><Power size={15} /> {off ? "On" : "Off"}</button>
-                </>
-              ) : (
-                <button onClick={() => open("create", w)} className={btn}><UserPlus size={15} /> Give login</button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {form ? (
-        <div className="fixed inset-0 z-[60] bg-black/85 flex items-end md:items-center justify-center anim-fade" onClick={() => setForm(null)}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-t-2xl md:rounded-2xl border border-neutral-700 bg-neutral-950 p-4 pb-[calc(env(safe-area-inset-bottom)+16px)] anim-sheet">
-            {done ? (
-              <div className="space-y-3">
-                <div className="text-lg font-bold text-white">Send {form.worker.name} this</div>
-                <div className="rounded-xl border border-neutral-700 bg-neutral-900 p-3 text-sm text-neutral-200 space-y-1 select-all">
-                  <div>Go to: <b>{typeof window !== "undefined" ? window.location.origin : ""}</b></div>
-                  <div>Name: <b>{done.username}</b></div>
-                  <div>Password: <b>{done.password}</b></div>
-                </div>
-                <p className="text-sm text-neutral-400">This is the only time the password shows. They sign in with just the name — no email.</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button onClick={async () => { const t = `Isola crew app: ${window.location.origin}\nName: ${done.username}\nPassword: ${done.password}`; await copyText(t, "Copied"); }} className="rounded-lg bg-brand text-neutral-950 min-h-[44px] font-bold">Copy</button>
-                  <button onClick={() => setForm(null)} className="rounded-lg border border-neutral-600 min-h-[44px] font-semibold text-white">Done</button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="text-lg font-bold text-white">{form.mode === "create" ? `App login for ${form.worker.name}` : `New password for ${form.worker.name}`}</div>
-                <div>
-                  <span className="block text-sm font-semibold text-neutral-400 mb-1">Login name</span>
-                  <input className={inp} value={username} disabled={form.mode === "reset"} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""))} autoCapitalize="none" />
-                </div>
-                <div>
-                  <span className="block text-sm font-semibold text-neutral-400 mb-1">Password</span>
-                  <div className="flex gap-2">
-                    <input className={inp} value={password} onChange={(e) => setPassword(e.target.value)} autoCapitalize="none" />
-                    <button onClick={() => setPassword(suggest())} className="shrink-0 rounded-lg border border-neutral-600 px-3 text-sm font-semibold text-white">New</button>
-                  </div>
-                  <p className="mt-1 text-xs text-neutral-400">At least 8 characters.</p>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => setForm(null)} className="rounded-lg border border-neutral-600 min-h-[44px] font-semibold text-white">Cancel</button>
-                  <button onClick={submit} disabled={busy || password.length < 8 || username.length < 2} className="rounded-lg bg-brand text-neutral-950 min-h-[44px] font-bold disabled:opacity-50">{busy ? "Saving…" : form.mode === "create" ? "Create login" : "Save password"}</button>
-                </div>
-              </div>
-            )}
+    <DialogContent aria-describedby={undefined}>
+      <DialogHeader><DialogTitle>{login ? `${worker.name}'s login` : `Give ${worker.name} a login`}</DialogTitle></DialogHeader>
+      <div className="space-y-3">
+        <Field label="Login name"><Input value={name} onChange={(e) => setName(clean(e.target.value))} autoCapitalize="none" autoCorrect="off" autoComplete="off" className="h-12 text-[16px]" /></Field>
+        <Field label={login ? "New password (leave empty to keep the one they have)" : "Password"}>
+          <div className="flex gap-2">
+            <Input value={pw} onChange={(e) => setPw(e.target.value)} autoCapitalize="none" autoCorrect="off" autoComplete="new-password" placeholder={login ? "Keep the same" : ""} className="h-12 text-[16px]" />
+            <Button variant="outline" className="h-12 shrink-0" onClick={() => setPw(suggest())}><RefreshCw size={15} /> Make one</Button>
           </div>
-        </div>
-      ) : null}
-    </div>
+          {pw && pw.length < 8 ? <p className="mt-1 text-[13px] text-amber-300">Use at least 8 characters.</p> : null}
+        </Field>
+        {login ? <p className="text-[13px] text-neutral-400">Saving signs {worker.name} out everywhere, so tell them the new {renamed && pw ? "name and password" : renamed ? "name" : "password"}.</p> : null}
+      </div>
+      <div className="flex gap-2">
+        {login ? <Button variant="outline" className={cn("h-12", !isOff && "text-red-300")} onClick={power} disabled={busy}><Power size={15} /> {isOff ? "Turn on" : "Turn off"}</Button> : null}
+        <Button className="h-12 flex-1 text-[15px]" onClick={save} disabled={busy || !ok}>{busy ? "Saving…" : login ? "Save" : "Create login"}</Button>
+      </div>
+    </DialogContent>
   );
 }
