@@ -41,9 +41,9 @@ export default function KitBoard({ needs, steps, dates, me, showDays = true, hid
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
-    <div className="space-y-4">
-      {/* at a glance */}
-      <div className="grid grid-cols-3 gap-2">
+    <div className="space-y-4 own:max-md:space-y-2">
+      {/* at a glance: each list below shows the same count, so a phone skips it */}
+      <div className="grid grid-cols-3 gap-2 own:max-md:hidden">
         {tiles.map((t) => {
           const Icon = t.icon, full = t.total > 0 && t.got === t.total;
           return (
@@ -75,7 +75,7 @@ export default function KitBoard({ needs, steps, dates, me, showDays = true, hid
         </button>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 own:max-md:gap-3 xl:grid-cols-2">
         <NeedSection id="kit-tools" title="Tools" icon={Wrench} kind="tool" rows={tools} hideDone={hideDone} showDate={showDays && d === "all"} me={me} quietMine={quietMine} clean={clean} readOnly={readOnly} onToggle={onToggleNeed} onAdd={onAdd} dates={allDates} />
         <NeedSection id="kit-materials" title="Materials" icon={Package} kind="material" rows={mats} hideDone={hideDone} showDate={showDays && d === "all"} me={me} quietMine={quietMine} clean={clean} readOnly={readOnly} onToggle={onToggleNeed} onAdd={onAdd} dates={allDates} />
       </div>
