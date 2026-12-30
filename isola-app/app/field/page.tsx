@@ -57,7 +57,9 @@ export default function FieldToday() {
   const addrs = todays.filter((s) => s.location).map((s) => s.location as string);
   const route = addrs.length ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addrs[addrs.length - 1])}${addrs.length > 1 ? `&waypoints=${encodeURIComponent(addrs.slice(0, -1).join("|"))}` : ""}` : "";
 
-  const taskCount = todo.tasks.length + todo.punch.length;
+  // today's jobs hold their own to-do list; here only what's open on other jobs
+  const elsewhere = (l: any[]) => l.filter((x) => !todays.some((v) => v.job_id === x.job_id));
+  const tasks = elsewhere(todo.tasks), punch = elsewhere(todo.punch);
   return (
     <div>
       <Title sub={visits === null ? " " : todays.length ? `${todays.length} job${todays.length > 1 ? "s" : ""} today` : nextDate ? `Nothing today · next is ${dayLabel(nextDate)}` : "Nothing on the schedule"}
@@ -73,20 +75,16 @@ export default function FieldToday() {
         : todays.length ? <div className="mt-3 space-y-3">{todays.map((v) => <VisitCard key={v.job_id + v.date} v={v} />)}</div>
         : nextUp.length ? null : <div className="mt-3"><Empty title="No jobs today" sub="Check the Schedule tab for what's coming up." /></div>}
 
-      {taskCount ? (
+      {visits && tasks.length ? (
         <>
-          {todo.tasks.length ? (
-            <>
-              <H n={todo.tasks.length}>Tasks from Mike</H>
-              <Rows items={todo.tasks} first={5} render={(t) => <CheckRow key={t.id} done={!!t.done} title={t.title} sub={t.job_name} href={`/field/job/${t.job_id}`} onToggle={() => setTask(t.id, !t.done)} />} />
-            </>
-          ) : null}
-          {todo.punch.length ? (
-            <>
-              <H n={todo.punch.length}>Punch list</H>
-              <Rows items={todo.punch} first={5} render={(p) => <CheckRow key={p.id} done={!!p.done} title={p.item} sub={p.job_name} href={`/field/job/${p.job_id}`} onToggle={() => setPunch(p.id, !p.done)} />} />
-            </>
-          ) : null}
+          <H n={tasks.length}>{todays.length ? "Tasks on your other jobs" : "Tasks from Mike"}</H>
+          <Rows items={tasks} render={(t) => <CheckRow key={t.id} done={!!t.done} title={t.title} sub={t.job_name} href={`/field/job/${t.job_id}`} onToggle={() => setTask(t.id, !t.done)} />} />
+        </>
+      ) : null}
+      {visits && punch.length ? (
+        <>
+          <H n={punch.length}>{todays.length ? "Punch list on your other jobs" : "Punch list"}</H>
+          <Rows items={punch} render={(p) => <CheckRow key={p.id} done={!!p.done} title={p.item} sub={p.job_name} href={`/field/job/${p.job_id}`} onToggle={() => setPunch(p.id, !p.done)} />} />
         </>
       ) : null}
 

@@ -85,25 +85,25 @@ export default function ClockApp() {
       <div className="flex items-center justify-between">
         <div>
           <div className="text-lg font-bold text-white">{state.worker.name}</div>
-          <div className="text-xs text-neutral-400">{Number(state.today_hours).toFixed(2)} hrs today</div>
+          <div className="text-[13px] text-neutral-400">{Number(state.today_hours).toFixed(2)} hrs today</div>
         </div>
-        <button onClick={() => { setState(null); setPin(""); setOwed(null); setShowOwed(false); }} className="text-xs text-neutral-400 underline">Switch</button>
+        <button onClick={() => { setState(null); setPin(""); setOwed(null); setShowOwed(false); }} className="min-h-[44px] px-1 text-sm text-neutral-400 underline underline-offset-2">Switch</button>
       </div>
 
       {flash ? <div className="mt-4 rounded-xl border border-emerald-600/50 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300 text-center">{flash}</div> : null}
 
       {open ? (
         <div className="mt-5">
-          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-5 text-center">
-            <div className="text-sm font-semibold tracking-[0.2em] text-amber-300">On the clock</div>
-            <div className="mt-1 text-4xl font-extrabold text-white tabular-nums">{elapsed(open.clock_in)}</div>
-            <div className="mt-1 text-sm text-neutral-300">{openJob?.label ?? "—"}</div>
-            <div className="text-xs text-neutral-400">
+          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-4 text-center">
+            <div className="text-sm font-semibold text-amber-300">On the clock</div>
+            <div className="mt-0.5 text-4xl font-bold text-white tabular-nums">{elapsed(open.clock_in)}</div>
+            <div className="mt-1 text-[15px] text-white">{openJob?.label ?? "—"}</div>
+            <div className="text-[13px] text-neutral-400">
               since {new Date(open.clock_in).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
             </div>
           </div>
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did you get done? (optional)"
-            className="mt-3 w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder:text-neutral-500 focus:outline-none focus:border-neutral-500" />
+            className="mt-3 w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 min-h-[48px] text-base text-white placeholder:text-neutral-500 focus:outline-none focus:border-neutral-500" />
           <button onClick={punchOut} disabled={busy}
             className="mt-3 w-full rounded-xl bg-red-600 text-white py-4 text-base font-bold disabled:opacity-50">
             {busy ? "…" : "Clock out"}
@@ -111,14 +111,17 @@ export default function ClockApp() {
         </div>
       ) : (
         <div className="mt-5">
-          <div className="text-sm font-semibold tracking-[0.2em] text-neutral-400 mb-2">Pick a job</div>
-          <div className="space-y-1.5 max-h-[46vh] overflow-y-auto">
+          <div className="mb-1.5 text-[15px] font-semibold text-white">Pick a job</div>
+          <div className={`max-h-[46vh] overflow-y-auto ${state.jobs.length ? "rounded-xl border border-border bg-card divide-y divide-border" : ""}`}>
             {state.jobs.length === 0 ? <p className="text-sm text-neutral-400">No active jobs right now.</p> : null}
             {state.jobs.map((j: any) => (
               <button key={j.id} onClick={() => setJobId(j.id)}
-                className={`w-full text-left rounded-xl border px-3.5 py-3 ${jobId === j.id ? "border-white bg-neutral-800" : "border-white/[0.08] bg-neutral-950"}`}>
-                <div className="text-sm font-semibold text-white">{j.label}</div>
-                {j.location ? <div className="text-xs text-neutral-400 truncate">{j.location}</div> : null}
+                aria-pressed={jobId === j.id} className={`flex min-h-[54px] w-full items-center gap-3 px-3.5 py-2 text-left ${jobId === j.id ? "bg-brand/[0.1]" : ""}`}>
+                <span className={`h-5 w-5 shrink-0 rounded-full ${jobId === j.id ? "border-[6px] border-brand" : "border-2 border-neutral-500"}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold text-white">{j.label}</span>
+                  {j.location ? <span className="block truncate text-[13px] text-neutral-400">{j.location}</span> : null}
+                </span>
               </button>
             ))}
           </div>
@@ -130,9 +133,9 @@ export default function ClockApp() {
         </div>
       )}
       {owed ? (
-        <div className="mt-6 rounded-2xl border border-white/[0.08] bg-neutral-950">
+        <div className="mt-4 rounded-xl border border-border bg-card">
           <button onClick={() => setShowOwed((v) => !v)} className="flex w-full items-center justify-between px-4 py-3 text-left">
-            <span className="text-sm font-semibold tracking-[0.2em] text-neutral-400">Balance owed</span>
+            <span className="text-[15px] font-semibold text-white">Balance owed</span>
             <span className="text-lg font-bold tabular-nums text-white">
               ${Number(owed.total).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               <span className="ml-1.5 text-xs font-normal text-neutral-500">{showOwed ? "hide" : "details"}</span>
@@ -155,16 +158,16 @@ export default function ClockApp() {
           ) : null}
         </div>
       ) : null}
-      <p className="mt-6 text-center text-xs text-neutral-500">Hours post straight to the job when you clock out.</p>
+      <p className="mt-4 text-center text-[13px] text-neutral-500">Hours post straight to the job when you clock out.</p>
     </Shell>
   );
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-black px-4 py-8">
+    <div className="min-h-screen bg-black px-4 py-5">
       <div className="mx-auto max-w-sm">
-        <div className="flex items-center justify-center gap-2 mb-6">
+        <div className="flex items-center justify-center gap-2 mb-4">
           <img src="/isola-badge.png" alt="" className="h-9 w-9 rounded-full" />
           <span className="font-bold tracking-tight text-white">Isola</span>
         </div>

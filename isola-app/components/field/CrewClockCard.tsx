@@ -20,8 +20,9 @@ const ERR: Record<string, string> = {
 };
 
 // v10: jobs are big buttons instead of a drop-down; today's jobs (todayIds) come first. Nothing is picked
-// for you unless only one job is open, same as before.
-export default function CrewClockCard({ onChange, todayIds = [] }: { onChange?: () => void; todayIds?: string[] }) {
+// for you unless only one job is open, same as before. On a job's own page (jobId) there is nothing to pick:
+// it clocks in to that job, and only shows when that job is open for time (or you're on the clock).
+export default function CrewClockCard({ onChange, todayIds = [], jobId }: { onChange?: () => void; todayIds?: string[]; jobId?: string }) {
   const supabase = useMemo(() => createClient(), []);
   const [st, setSt] = useState<Status | null>(null);
   const [pick, setPick] = useState("");
@@ -40,7 +41,8 @@ export default function CrewClockCard({ onChange, todayIds = [] }: { onChange?: 
     if (error) { setMsg("Couldn't load your clock: " + error.message); setSt({ open: null, jobs: [], today_hours: 0 }); return; }
     const s = data as Status;
     setSt(s);
-    if (!pick && s.jobs.length === 1) setPick(s.jobs[0].id);
+    if (jobId) setPick(s.jobs.some((x) => x.id === jobId) ? jobId : "");
+    else if (!pick && s.jobs.length === 1) setPick(s.jobs[0].id);
   }
   useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
   useEffect(() => {
@@ -71,8 +73,9 @@ export default function CrewClockCard({ onChange, todayIds = [] }: { onChange?: 
   }
 
   if (thm) return null;
-  if (!st) return <div className="mt-3 h-32 rounded-xl skeleton" />;
+  if (!st) return <div className={cn("mt-3 rounded-xl skeleton", jobId ? "h-20" : "h-32")} />;
   const open = st.open;
+  if (jobId && !open && !msg && !st.jobs.some((x) => x.id === jobId)) return null;
   const isToday = (id: string) => todayIds.includes(id);
   const jobs = [...st.jobs].sort((a, b) => Number(isToday(b.id)) - Number(isToday(a.id)));
   const field = "h-12 w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 text-[16px] text-white placeholder:text-neutral-500 focus:border-neutral-400 focus:outline-none";
@@ -80,7 +83,7 @@ export default function CrewClockCard({ onChange, todayIds = [] }: { onChange?: 
   return (
     <section aria-label="My time clock" className={cn("mt-3 rounded-xl border p-3", open ? "border-emerald-500/50 bg-emerald-500/[0.07]" : "border-brand/50 bg-card")}>
       <div className="flex items-baseline justify-between">
-        <h2 className="text-[15px] font-semibold text-white">{open ? "On the clock" : jobs.length > 1 ? "Which job are you on?" : "Time clock"}</h2>
+        <h2 className="text-[15px] font-semibold text-white">{open ? "On the clock" : !jobId && jobs.length > 1 ? "Which job are you on?" : "Time clock"}</h2>
         <div className="text-[13px] tabular-nums text-neutral-400">{Number(st.today_hours).toFixed(2)} hrs today</div>
       </div>
       {msg ? <div role="status" className="mt-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-[14px] text-neutral-200">{msg}</div> : null}
@@ -101,7 +104,7 @@ export default function CrewClockCard({ onChange, todayIds = [] }: { onChange?: 
         </>
       ) : (
         <>
-          {!jobs.length ? <p className="mt-2 text-[14px] text-amber-300">No jobs are open for time right now. Ask Mike.</p>
+          {jobId ? null : !jobs.length ? <p className="mt-2 text-[14px] text-amber-300">No jobs are open for time right now. Ask Mike.</p>
             : jobs.length <= 5 ? (
               <div role="radiogroup" aria-label="Job" className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border">
                 {jobs.map((j) => {
