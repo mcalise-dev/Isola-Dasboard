@@ -281,7 +281,7 @@ export default function BillingTab() {
   if (job) {
     const contract = Number(job.contract_total || 0);
     const paid = Number(job.paid_to_date || 0);
-    const owed = Number(job.balance_due || 0);
+    const owed = Math.max(0, Number(job.balance_due || 0)); // paid over the contract still means nothing is owed
     const pctPaid = contract > 0 ? Math.min(100, (paid / contract) * 100) : 0;
     const paidByStage = (k: string) => payments.filter((p) => p.stage === k).reduce((s, p) => s + Number(p.amount), 0);
     const cost = Number(job.actual_cost || 0);
@@ -302,7 +302,7 @@ export default function BillingTab() {
         <div className="mb-4 grid grid-cols-3 gap-2">
           <Stat label="Contract total" value={fmt0(contract)} />
           <Stat label="Paid to date" value={fmt0(paid)} tone={paid > 0 ? "ok" : undefined} />
-          <Stat label="Still owed" value={fmt0(owed)} tone={owed > 0 ? "warn" : "ok"} />
+          <Stat label="Still owed" value={fmt0(owed)} hint={!owed && paid > 0 ? "Paid in full" : undefined} tone={owed > 0 ? "warn" : "ok"} />
         </div>
 
         {/* ---- edit the job's own fields ---- */}

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { withTimeout, firstError } from "@/lib/load";
 import { fmtDate, revenueOf, todayISO } from "@/lib/format";
+import { jobForInvoice } from "@/lib/invoiceMatch";
 import { parsePayModel, overheadMonthly, PAY_KEY } from "@/lib/pay";
 import { parseJSON } from "@/lib/settings";
 import { PageHeader, SectionTitle, Stat, ListSkeleton, LoadError } from "@/components/ui/bits";
@@ -62,7 +63,7 @@ export default function CashFlowTab() {
     try {
       const today = todayISO();
       const r = await withTimeout(Promise.all([
-        supabase.from("jobs").select("id,job_name,customer,status,price,price_amount,contract_holder,isola_cut,billing_type,start_date,completed_date,invoiced_date,paid_date,paid_amount,qbo_invoice_ref"),
+        supabase.from("jobs").select("id,job_name,customer,status,price,price_amount,contract_holder,isola_cut,billing_type,start_date,completed_date,invoiced_date,paid_date,paid_amount,due_date,qbo_invoice_ref"),
         supabase.from("payments").select("job_id,amount"),
         supabase.from("change_orders").select("job_id,amount,status,billed"),
         supabase.from("job_costs").select("category,amount,paid"),
@@ -118,8 +119,7 @@ export default function CashFlowTab() {
   };
 
   // IN — QuickBooks invoices (minus anything since marked collected in the app)
-  const paidRefs = new Set(data.jobs.filter((j: any) => j.paid_date && j.qbo_invoice_ref).map((j: any) => j.qbo_invoice_ref));
-  const invoices: any[] = (data.snap?.data?.invoices ?? []).filter((i: any) => !(i.ref && paidRefs.has(i.ref)));
+  const invoices: any[] = (data.snap?.data?.invoices ?? []).filter((i: any) => !jobForInvoice(data.jobs as any[], i)?.paid_date);
   const ar = blank();
   for (const i of invoices) { const k = idx(i.due); if (k >= 0) ar[k] += Number(i.amount) || 0; }
 
