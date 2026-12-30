@@ -145,7 +145,7 @@ function CommissionRow({ s, onChange }: { s: Storm; onChange: (update: (list: Sn
         <div className="min-w-0 flex-1 text-sm text-neutral-200">Commission{c.settled_date ? <span className="text-xs text-neutral-400"> · paid</span> : null}</div>
         {c.settled_date ? null : (
           <Button size="sm" variant="ghost" className="h-10" aria-label={`Change ${s.name} commission`}
-            onClick={() => { setText(String(Number(c.amount))); setEditing(true); }}><Pencil size={14} /> Change</Button>
+            onClick={() => { setText(Number(c.amount).toFixed(2).replace(".00", "")); setEditing(true); }}><Pencil size={14} /> Change</Button>
         )}
         <div className="shrink-0 text-sm tabular-nums text-neutral-200">{usd(Number(c.amount))}</div>
       </div>
