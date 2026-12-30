@@ -13,7 +13,7 @@ import { Input, Field } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SectionTitle } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
-import { ChevronRight, Copy, Eye, Power, RefreshCw } from "lucide-react";
+import { Copy, KeyRound, Plus, Power, RefreshCw } from "lucide-react";
 
 type Login = { user_id: string; worker_id: string | null; username: string; active: boolean };
 const WORDS = ["stone", "brick", "slab", "rebar", "grout", "mortar", "gravel", "trowel", "level", "footing", "anchor", "chisel", "ledger", "girder", "screed", "paver"];
@@ -23,7 +23,7 @@ function suggest() {
 }
 const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9._-]/g, "");
 
-export default function CrewLogins({ workers }: { workers: any[] }) {
+export default function CrewLogins({ workers, onDetails, onAdd }: { workers: any[]; onDetails: (w: any) => void; onAdd: () => void }) {
   const sb = useMemo(() => createClient(), []);
   const [logins, setLogins] = useState<Login[] | null>(null);
   const [status, setStatus] = useState<Record<string, { banned: boolean; last?: string | null }>>({});
@@ -46,7 +46,7 @@ export default function CrewLogins({ workers }: { workers: any[] }) {
     await Promise.all(l.map(async (x) => { try { const r = await call({ action: "status", user_id: x.user_id }); st[x.user_id] = { banned: r.banned || !x.active, last: r.last_sign_in_at }; } catch { /* shown without a last sign-in */ } }));
     setStatus(st);
   }
-  useEffect(() => { load(); if (window.location.hash === "#logins") document.getElementById("logins")?.scrollIntoView(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   const crew = workers.filter((w) => !w.is_owner && w.active);
   const of = (w: any) => logins?.find((x) => x.worker_id === w.id);
@@ -55,23 +55,23 @@ export default function CrewLogins({ workers }: { workers: any[] }) {
 
   return (
     <section id="logins" className="scroll-mt-24">
-      <SectionTitle right={<a href="/field" className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-neutral-300 hover:text-white"><Eye size={15} /> See what crew see</a>}>Crew logins</SectionTitle>
+      <SectionTitle right={<Button size="sm" onClick={onAdd}><Plus size={15} /> Crew member</Button>}>Crew</SectionTitle>
       <p className="mb-2 text-sm text-neutral-400">Each person signs in with their own name and password, and clocks in and out on their page.</p>
       {without.length ? <p className="mb-2 text-sm text-amber-300">No login yet: {without.map((w) => w.name).join(", ")}. They can't clock themselves in until you give them one.</p> : null}
       <Card className="divide-y divide-border overflow-hidden">
         {crew.map((w) => {
           const l = of(w), last = l ? status[l.user_id]?.last : null;
           return (
-            <button key={w.id} onClick={() => setWho(w)} disabled={!logins} className="flex min-h-[54px] w-full items-center gap-3 px-4 py-2 text-left hover:bg-white/[0.03]">
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold text-white">{w.name}</span>
+            <div key={w.id} className="flex items-center gap-1 pr-2 hover:bg-white/[0.03]">
+              <button onClick={() => onDetails(w)} aria-label={`${w.name}, name, phone and pay rate`} className="min-h-[56px] min-w-0 flex-1 py-2 pl-4 text-left">
+                <span className="block text-[15px] font-semibold text-white">{w.name}<span className="ml-2 text-[13px] font-normal tabular-nums text-neutral-400">{w.rate ? `$${w.rate}/${w.rate_type === "daily" ? "day" : "hr"}` : "no rate"}</span></span>
                 <span className="block truncate text-[13px] text-neutral-400">
                   {!logins ? "…" : !l ? "No login yet" : <>Signs in as <b className="font-semibold text-neutral-200">{l.username}</b>{off(l) ? <span className="text-red-300"> · turned off</span> : last ? ` · last in ${new Date(last).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</>}
                 </span>
-              </span>
-              <span className={cn("shrink-0 text-sm font-semibold", l ? "text-neutral-300" : "text-brand")}>{l ? "Change" : "Give login"}</span>
-              <ChevronRight size={16} className="shrink-0 text-neutral-600" />
-            </button>
+              </button>
+              <Button variant="ghost" size="sm" onClick={() => onDetails(w)}>Edit</Button>
+              <Button variant={l || !logins ? "outline" : "default"} size="sm" disabled={!logins} onClick={() => setWho(w)}><KeyRound size={14} /> {l || !logins ? "Login" : "Give login"}</Button>
+            </div>
           );
         })}
       </Card>

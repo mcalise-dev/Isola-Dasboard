@@ -33,6 +33,8 @@ export const HOME: NavItem = { href: "/home", label: "Home", icon: Home, badge: 
 ] };
 
 export const SETTINGS: NavItem = { href: "/settings", label: "Settings", icon: Settings, key: "settings" };
+// v109: one place for client portals and crew logins. The page itself is owner only (app/(app)/admin/layout.tsx).
+export const ADMIN: NavItem = { href: "/admin", label: "Admin", icon: ShieldCheck, key: "admin" };
 
 // v8.0 (10/28/26): Mike's cleanup. Main list, in his order: Pipeline · Projects · Schedule ·
 // Crew & vendors · Clients · Accounting · Tasks. Marketing is tucked under its own collapsed
@@ -134,6 +136,7 @@ export const HUBS = GROUPS;
 export const ALL_ITEMS: { group: NavGroup | null; item: NavItem }[] = [
   ...allScreensOf(HOME).map((item) => ({ group: null, item })),
   ...GROUPS.flatMap((g) => g.items.flatMap((e) => allScreensOf(e).map((item) => ({ group: g, item })))),
+  { group: null, item: ADMIN },
   { group: null, item: SETTINGS },
 ];
 
@@ -151,6 +154,7 @@ export function activeItem(path: string): { hub: NavGroup | null; entry: NavItem
     if (len > bestLen) { best = { hub, entry, item }; bestLen = len; }
   };
   for (const s of allScreensOf(HOME)) consider(null, HOME, s);
+  consider(null, ADMIN, ADMIN);
   consider(null, SETTINGS, SETTINGS);
   for (const g of GROUPS) for (const e of g.items) for (const s of allScreensOf(e)) consider(g, e, s);
   return best;

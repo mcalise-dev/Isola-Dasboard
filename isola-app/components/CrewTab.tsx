@@ -3,18 +3,15 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import MyClock from "@/components/MyClock";
 import CrewClock from "@/components/CrewClock";
-import CrewLogins from "@/components/CrewLogins";
+import Link from "next/link";
 import { showError, showToast } from "@/components/Toaster";
 import { ask } from "@/components/Dialogs";
 import { withTimeout, firstError } from "@/lib/load";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Input, NativeSelect, Field } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { PageHeader, SectionTitle, Stat, Empty, ListSkeleton, LoadError } from "@/components/ui/bits";
-import { cn } from "@/lib/utils";
-import { Plus, LogOut, ChevronRight, Clock } from "lucide-react";
+import { LogOut, Clock, KeyRound } from "lucide-react";
 
 const money = (n: any) => (n == null ? "—" : "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const hhmm = (from: string, to?: string | null) => {
@@ -31,7 +28,6 @@ export default function CrewTab() {
   const [jobs, setJobs] = useState<any[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [editing, setEditing] = useState<any>(null);
   const [, setTick] = useState(0);
 
   useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 60000); return () => clearInterval(t); }, []);
@@ -70,8 +66,8 @@ export default function CrewTab() {
   const header = (
     <PageHeader
       title="Crew & time"
-      sub="Who's on the clock, hours by job, and crew logins"
-      actions={<Button variant="outline" onClick={() => setEditing({})}><Plus size={16} /> Crew member</Button>}
+      sub="Who's on the clock and hours by job"
+      actions={<Button variant="outline" asChild><Link href="/admin/crew"><KeyRound size={15} /> Logins and pay rates</Link></Button>}
     />
   );
 
@@ -95,8 +91,6 @@ export default function CrewTab() {
         <Stat label="Crew" value={workers.filter((w) => w.active).length} />
       </div>
 
-      <CrewLogins workers={workers} />
-
       {onClock.length ? (
         <section>
           <SectionTitle><span className="text-amber-300">On the clock right now</span></SectionTitle>
@@ -118,7 +112,7 @@ export default function CrewTab() {
         </section>
       ) : null}
 
-      <div className="grid items-start grid-cols-1 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
+      <div>
         <section className="min-w-0">
           <SectionTitle>Last 14 days</SectionTitle>
           {unpaid.length === 0 ? (
@@ -148,82 +142,7 @@ export default function CrewTab() {
             </Card>
           )}
         </section>
-
-        <section className="min-w-0">
-          <SectionTitle right={<Button variant="ghost" size="sm" onClick={() => setEditing({})}><Plus size={14} /> Add</Button>}>Crew &amp; pay rates</SectionTitle>
-          {workers.length === 0 ? (
-            <Empty title="No crew yet" body="Add each person here, then give them a login above." />
-          ) : (
-            <Card className="overflow-hidden">
-              {workers.map((w) => (
-                <button key={w.id} onClick={() => setEditing(w)} className="flex min-h-[52px] w-full items-center justify-between gap-2 border-b border-border px-4 py-2.5 text-left last:border-0 hover:bg-white/[0.03]">
-                  <div className="min-w-0">
-                    <div className={cn("text-sm font-semibold", w.active ? "text-white" : "text-neutral-500 line-through")}>{w.name}</div>
-                    {w.active ? null : <div className="text-xs text-neutral-500">Not active</div>}
-                  </div>
-                  <div className="flex items-center gap-2 text-xs tabular-nums text-neutral-400">
-                    {w.rate ? `$${w.rate}/${w.rate_type === "daily" ? "day" : "hr"}` : "no rate"}
-                    <ChevronRight size={15} className="text-neutral-600" />
-                  </div>
-                </button>
-              ))}
-            </Card>
-          )}
-        </section>
       </div>
-
-      <Dialog open={!!editing} onOpenChange={(o) => { if (!o) setEditing(null); }}>
-        {editing ? (
-          <WorkerEditor key={editing.id ?? "new"} supabase={supabase} worker={editing.id ? editing : null} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
-        ) : null}
-      </Dialog>
     </div>
-  );
-}
-
-// Nobody uses PINs any more, but the workers table still needs one that is unique (the "Clock out" button below uses it).
-const hiddenPin = () => String(100000000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000000));
-
-function WorkerEditor({ supabase, worker, onClose, onSaved }: any) {
-  const [f, setF] = useState({
-    name: worker?.name ?? "", rate: String(worker?.rate ?? ""),
-    rate_type: worker?.rate_type ?? "hourly", phone: worker?.phone ?? "", active: worker?.active ?? true,
-  });
-  const [busy, setBusy] = useState(false);
-  const set = (k: string) => (e: any) => setF((s) => ({ ...s, [k]: e.target.value }));
-
-  async function save() {
-    if (!f.name.trim()) { showError("Add a name."); return; }
-    setBusy(true);
-    const row = { name: f.name.trim(), rate: Number(f.rate) || null, rate_type: f.rate_type, phone: f.phone || null, active: f.active };
-    const { error } = worker
-      ? await supabase.from("workers").update(row).eq("id", worker.id)
-      : await supabase.from("workers").insert({ ...row, pin: hiddenPin() });
-    setBusy(false);
-    if (error) showError("Save failed: " + error.message); else { showToast("Saved"); onSaved(); }
-  }
-
-  return (
-    <DialogContent>
-      <DialogHeader>
-        <DialogTitle>{worker ? "Edit crew member" : "Add crew member"}</DialogTitle>
-      </DialogHeader>
-      <div className="space-y-3">
-        <Field label="Name"><Input value={f.name} onChange={set("name")} /></Field>
-        <Field label="Phone"><Input value={f.phone} onChange={set("phone")} inputMode="tel" /></Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Rate"><Input value={f.rate} onChange={set("rate")} inputMode="decimal" /></Field>
-          <Field label="Per"><NativeSelect value={f.rate_type} onChange={set("rate_type")}><option value="hourly">Hour</option><option value="daily">Day</option></NativeSelect></Field>
-        </div>
-        <label className="flex min-h-[40px] items-center gap-2 text-sm text-neutral-300">
-          <input type="checkbox" className="h-4 w-4" checked={f.active} onChange={(e) => setF((s) => ({ ...s, active: e.target.checked }))} />
-          Active — can clock in
-        </label>
-      </div>
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
-      </DialogFooter>
-    </DialogContent>
   );
 }
