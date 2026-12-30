@@ -55,7 +55,7 @@ const job_costs = [
   cost(13, -8, "Materials", "Sample Supply Co", null, 740), cost(13, -7, "Labor", null, "Alex", 540), cost(14, -4, "Materials", "Sample Supply Co", null, 610), cost(14, -4, "Labor", null, "Robin", 420),
   cost(15, -50, "Materials", "Sample Ready Mix", null, 1640), cost(15, -49, "Labor", null, "Alex", 980), cost(16, -22, "Materials", "Sample Ready Mix", null, 1820), cost(16, -21, "Labor", null, "Alex", 1260),
   cost(17, -71, "Materials", "Sample Asphalt", null, 640), cost(18, -92, "Materials", "Sample Ready Mix", null, 1290), cost(18, -91, "Labor", null, "Robin", 760),
-  cost(20, -13, "Materials", "Sample Supply Co", null, 1450), cost(20, -13, "Labor", null, "Alex", 400), cost(20, -12, "Labor", null, "Alex", 400), cost(20, -12, "THM", "THM", null, 750),
+  cost(20, -13, "Materials", "Sample Supply Co", null, 1450), cost(20, -13, "Labor", null, "Alex", 400), cost(20, -12, "Labor", null, "Alex", 400), cost(20, -12, "THM", "THM", null, 750), cost(20, -12, "Equipment / Rental", "Isola (Kubota)", null, 250, { notes: "Kubota on site about an hour" }),
   cost(21, -16, "Materials", "Sample Supply Co", null, 390), cost(21, -15, "Labor", null, "Robin", 340), cost(21, -15, "Labor", null, "Mike", 1020),
   cost(22, -9, "Materials", "Sample Supply Co", null, 880), cost(22, -9, "Labor", null, "Alex", 420), cost(22, -9, "Equipment / Rental", "Isola", null, 500, { notes: "Machine charge, machine on site" }),
   { ...cost(1, 0, "Materials", null, null, 0), category: null, amount: null, status: "pending" },
