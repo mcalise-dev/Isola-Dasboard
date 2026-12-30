@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/crewLang";
 import { createClient } from "@/lib/supabase/client";
 import { Sun, CalendarDays, Clock, Receipt, Truck, Wallet } from "lucide-react";
 
@@ -14,6 +15,7 @@ const TABS = [
 
 export default function FieldTabBar() {
   const path = usePathname();
+  const { t: tr } = useT();
   // THM partner (Tyler) also gets a Receipts tab for materials he paid for
   const [thm, setThm] = useState(false);
   useEffect(() => { createClient().rpc("crew_is_thm").then(({ data }) => setThm(!!data)); }, []);
@@ -29,7 +31,7 @@ export default function FieldTabBar() {
             <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined} className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[56px] text-[11px] font-semibold ${on ? "text-brand" : "text-neutral-400"}`}>
               {on ? <span className="absolute top-0 h-0.5 w-8 rounded-full bg-brand" /> : null}
               <Icon size={22} strokeWidth={on ? 2.4 : 1.9} />
-              {t.label}
+              {tr(t.label)}
             </Link>
           );
         })}

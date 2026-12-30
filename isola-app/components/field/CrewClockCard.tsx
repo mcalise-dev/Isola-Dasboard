@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { locale, useT } from "@/lib/crewLang";
 import { Check, PencilLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // In-app clock for a logged-in crew member. No PIN — it uses their own login.
 type Status = { open: { id: string; job_id: string | null; job_name: string | null; clock_in: string } | null; jobs: { id: string; job_name: string }[]; today_hours: number };
 
-const t12 = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+const t12 = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 function elapsed(from: string) {
   const ms = Math.max(0, Date.now() - new Date(from).getTime());
   const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000);
@@ -24,6 +25,7 @@ const ERR: Record<string, string> = {
 // it clocks in to that job, and only shows when that job is open for time (or you're on the clock).
 export default function CrewClockCard({ onChange, todayIds = [], jobId }: { onChange?: () => void; todayIds?: string[]; jobId?: string }) {
   const supabase = useMemo(() => createClient(), []);
+  const { t } = useT();
   const [st, setSt] = useState<Status | null>(null);
   const [pick, setPick] = useState("");
   const [note, setNote] = useState("");
@@ -47,20 +49,20 @@ export default function CrewClockCard({ onChange, todayIds = [], jobId }: { onCh
   useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
   useEffect(() => {
     if (!st?.open) return;
-    const t = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(t);
+    const iv = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(iv);
   }, [st?.open]);
 
   function flash(m: string) { setMsg(m); setTimeout(() => setMsg(""), 5000); }
 
   async function clockIn() {
-    if (!pick) { flash("Pick the job first."); return; }
+    if (!pick) { flash(t("Pick the job first.")); return; }
     setBusy(true);
     const { data, error } = await supabase.rpc("crew_clock_in", { p_job: pick, p_note: note.trim() || null });
     setBusy(false);
     const r: any = data;
-    if (error || !r?.ok) { flash(error ? "Couldn't clock in: " + error.message : ERR[r?.error] ?? "Couldn't clock in."); load(); return; }
-    setNote(""); flash("Clocked in"); load(); onChange?.();
+    if (error || !r?.ok) { flash(error ? "Couldn't clock in: " + error.message : t(ERR[r?.error] ?? "Couldn't clock in.")); load(); return; }
+    setNote(""); flash(t("Clocked in")); load(); onChange?.();
   }
 
   async function clockOut() {
@@ -68,8 +70,8 @@ export default function CrewClockCard({ onChange, todayIds = [], jobId }: { onCh
     const { data, error } = await supabase.rpc("crew_clock_out", { p_note: note.trim() || null });
     setBusy(false);
     const r: any = data;
-    if (error || !r?.ok) { flash(error ? "Couldn't clock out: " + error.message : ERR[r?.error] ?? "Couldn't clock out."); load(); return; }
-    setNote(""); flash(`Clocked out — ${Number(r.hours).toFixed(2)} hrs`); load(); onChange?.();
+    if (error || !r?.ok) { flash(error ? "Couldn't clock out: " + error.message : t(ERR[r?.error] ?? "Couldn't clock out.")); load(); return; }
+    setNote(""); flash(t("Clocked out — {n} hrs", { n: Number(r.hours).toFixed(2) })); load(); onChange?.();
   }
 
   if (thm) return null;
@@ -83,8 +85,8 @@ export default function CrewClockCard({ onChange, todayIds = [], jobId }: { onCh
   return (
     <section aria-label="My time clock" className={cn("mt-3 rounded-xl border p-3", open ? "border-emerald-500/50 bg-emerald-500/[0.07]" : "border-brand/50 bg-card")}>
       <div className="flex items-baseline justify-between">
-        <h2 className="text-[15px] font-semibold text-white">{open ? "On the clock" : !jobId && jobs.length > 1 ? "Which job are you on?" : "Time clock"}</h2>
-        <div className="text-[13px] tabular-nums text-neutral-400">{Number(st.today_hours).toFixed(2)} hrs today</div>
+        <h2 className="text-[15px] font-semibold text-white">{t(open ? "On the clock" : !jobId && jobs.length > 1 ? "Which job are you on?" : "Time clock")}</h2>
+        <div className="text-[13px] tabular-nums text-neutral-400">{t("{n} hrs today", { n: Number(st.today_hours).toFixed(2) })}</div>
       </div>
       {msg ? <div role="status" className="mt-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-[14px] text-neutral-200">{msg}</div> : null}
 
@@ -93,18 +95,18 @@ export default function CrewClockCard({ onChange, todayIds = [], jobId }: { onCh
           <div className="my-2 flex items-center gap-3">
             <div className="shrink-0 text-3xl font-bold tabular-nums leading-none text-white">{elapsed(open.clock_in)}</div>
             <div className="min-w-0 flex-1 text-right">
-              <div className="truncate text-[15px] font-semibold text-white">{open.job_name ?? "No job tagged"}</div>
-              <div className="text-[13px] text-neutral-400">since {t12(open.clock_in)}</div>
+              <div className="truncate text-[15px] font-semibold text-white">{open.job_name ?? t("No job tagged")}</div>
+              <div className="text-[13px] text-neutral-400">{t("since {n}", { n: t12(open.clock_in) })}</div>
             </div>
           </div>
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did you get done? (optional)" className={field} />
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("What did you get done? (optional)")} className={field} />
           <button onClick={clockOut} disabled={busy} className="mt-2 w-full min-h-[56px] rounded-xl bg-red-600 text-lg font-bold text-white disabled:opacity-50">
-            {busy ? "…" : "Clock out"}
+            {busy ? "…" : t("Clock out")}
           </button>
         </>
       ) : (
         <>
-          {jobId ? null : !jobs.length ? <p className="mt-2 text-[14px] text-amber-300">No jobs are open for time right now. Ask Mike.</p>
+          {jobId ? null : !jobs.length ? <p className="mt-2 text-[14px] text-amber-300">{t("No jobs are open for time right now. Ask Mike.")}</p>
             : jobs.length <= 5 ? (
               <div role="radiogroup" aria-label="Job" className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border">
                 {jobs.map((j) => {
@@ -114,23 +116,23 @@ export default function CrewClockCard({ onChange, todayIds = [], jobId }: { onCh
                       className={cn("flex min-h-[50px] w-full items-center gap-3 px-3 text-left", on ? "bg-brand/15" : "bg-white/[0.02]")}>
                       <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2", on ? "border-brand bg-brand text-neutral-950" : "border-neutral-500 text-transparent")}><Check size={14} strokeWidth={3.5} /></span>
                       <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-white">{j.job_name}</span>
-                      {isToday(j.id) ? <span className="shrink-0 text-[13px] font-semibold text-brand">Today</span> : null}
+                      {isToday(j.id) ? <span className="shrink-0 text-[13px] font-semibold text-brand">{t("Today")}</span> : null}
                     </button>
                   );
                 })}
               </div>
             ) : (
               <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Job" className={cn("mt-2", field)}>
-                <option value="">Which job?</option>
-                {jobs.map((j) => <option key={j.id} value={j.id}>{j.job_name}{isToday(j.id) ? " (today)" : ""}</option>)}
+                <option value="">{t("Which job?")}</option>
+                {jobs.map((j) => <option key={j.id} value={j.id}>{j.job_name}{isToday(j.id) ? ` (${t("today")})` : ""}</option>)}
               </select>
             )}
-          {noteOpen || note ? <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" className={cn("mt-2", field)} /> : null}
+          {noteOpen || note ? <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Note (optional)")} className={cn("mt-2", field)} /> : null}
           <div className="mt-2 flex gap-2">
             <button onClick={clockIn} disabled={busy || !pick} className="min-h-[56px] flex-1 rounded-xl bg-emerald-600 text-lg font-bold text-white disabled:opacity-40">
-              {busy ? "…" : "Clock in"}
+              {busy ? "…" : t("Clock in")}
             </button>
-            <button type="button" onClick={() => setNoteOpen(!noteOpen)} aria-label="Add a note" aria-expanded={noteOpen}
+            <button type="button" onClick={() => setNoteOpen(!noteOpen)} aria-label={t("Add a note")} aria-expanded={noteOpen}
               className="flex min-h-[56px] w-14 shrink-0 items-center justify-center rounded-xl border border-white/[0.14] text-neutral-200"><PencilLine size={20} /></button>
           </div>
         </>

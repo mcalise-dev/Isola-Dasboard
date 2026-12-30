@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useT } from "@/lib/crewLang";
 import { Box, StopCard, Empty, H, Title, iso, addDays, dayLabel, type Stop } from "@/components/field/shared";
 
 // Crew schedule: the next two weeks, day by day. Days with the crew member on them are marked "You".
 export default function FieldSchedule() {
+  const { t } = useT();
   const supabase = useMemo(() => createClient(), []);
   const [stops, setStops] = useState<Stop[] | null>(null);
   const [onlyMine, setOnlyMine] = useState(false);
@@ -22,11 +24,11 @@ export default function FieldSchedule() {
       <Title right={
         <div className="flex shrink-0 rounded-lg border border-border bg-neutral-950 p-0.5">
           {[{ v: false, l: "Everyone" }, { v: true, l: "Just me" }].map((o) => (
-            <button key={o.l} onClick={() => setOnlyMine(o.v)} aria-pressed={onlyMine === o.v} className={`rounded-md px-3 min-h-[44px] text-[14px] font-semibold ${onlyMine === o.v ? "bg-brand text-neutral-950" : "text-neutral-300"}`}>{o.l}</button>
+            <button key={o.l} onClick={() => setOnlyMine(o.v)} aria-pressed={onlyMine === o.v} className={`rounded-md px-3 min-h-[44px] text-[14px] font-semibold ${onlyMine === o.v ? "bg-brand text-neutral-950" : "text-neutral-300"}`}>{t(o.l)}</button>
           ))}
-        </div>}>Next two weeks</Title>
+        </div>}>{t("Next two weeks")}</Title>
       {stops === null ? <div className="mt-4 h-24 rounded-xl bg-neutral-900 animate-pulse" /> : null}
-      {stops && !days.length ? <div className="mt-4"><Empty title={onlyMine ? "You're not on anything yet" : "Nothing scheduled"} sub="New days show up here as soon as Mike puts them on the calendar." /></div> : null}
+      {stops && !days.length ? <div className="mt-4"><Empty title={t(onlyMine ? "You're not on anything yet" : "Nothing scheduled")} sub={t("New days show up here as soon as Mike puts them on the calendar.")} /></div> : null}
       {days.map((d) => (
         <section key={d}>
           <H>{dayLabel(d)}</H>

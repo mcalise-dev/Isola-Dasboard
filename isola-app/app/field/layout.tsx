@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { logout } from "@/app/login/actions";
+import FieldSignOut from "@/components/field/FieldSignOut";
 import FieldTabBar from "@/components/field/FieldTabBar";
 import FieldName from "@/components/field/FieldName";
 import FieldMain from "@/components/field/FieldMain";
@@ -19,9 +19,7 @@ export default function FieldLayout({ children }: { children: React.ReactNode })
             <div className="text-[14px] font-bold tracking-[0.22em] text-white leading-tight">ISOLA <span className="tracking-normal font-semibold text-brand text-[12px]">Crew</span></div>
             <FieldName />
           </div>
-          <form action={logout} className="ml-auto">
-            <button className="text-sm text-neutral-400 hover:text-white min-h-[44px] px-1">Sign out</button>
-          </form>
+          <FieldSignOut />
         </div>
       </header>
       <FieldMain>{children}</FieldMain>
