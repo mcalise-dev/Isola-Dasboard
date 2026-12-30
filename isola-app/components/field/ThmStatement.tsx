@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { todayISO } from "@/lib/format";
+import SnowCard, { showSnow, snowOpenTotal, type SnowEntry } from "@/components/SnowCard";
 
 // Tyler's statement: what THM is owed, job by job, every line itemized.
 // 50/50 jobs show the split math (price − costs = net ÷ 2) plus anything paid back on top.
@@ -21,22 +23,35 @@ export default function ThmStatement({ owner = false }: { owner?: boolean }) {
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState(false);
   const [showSettled, setShowSettled] = useState(false);
+  // v100: SNOW is Mike's side only. Tyler's page never asks for it, and the table is owner-only anyway.
+  const [snow, setSnow] = useState<SnowEntry[] | null>(owner ? null : []);
+  const [snowErr, setSnowErr] = useState(false);
+  useEffect(() => {
+    if (!owner) return;
+    sb.from("thm_snow_entries").select("id,entry_date,kind,hours,rate,amount,note,settled_date")
+      .order("entry_date", { ascending: false }).order("created_at", { ascending: false })
+      .then(({ data, error }) => { if (error) setSnowErr(true); setSnow((data as SnowEntry[]) ?? []); });
+  }, [sb, owner]);
   useEffect(() => {
     sb.rpc("crew_thm_statement").then(({ data, error }) => { if (error || !data) setErr(true); else setD(data as Data); });
   }, [sb]);
 
   if (err) return null;
-  if (!d) return <div className="text-sm text-neutral-500">Loading what you're owed…</div>;
+  if (!d || !snow) return <div className="text-sm text-neutral-500">Loading what you're owed…</div>;
 
   const open = d.jobs.filter((j) => !j.settled && j.lines.length > 0);
   const settled = d.jobs.filter((j) => j.settled);
   const anyEstimate = open.some((j) => j.estimate);
+  const snowOwed = snowOpenTotal(snow);
+  const owedToIsola = Number(d.owed_to_isola) + snowOwed;
+  const net = Number(d.net) - snowOwed;
+  const today = todayISO();
 
   return (
     <section>
       <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-        <div className="text-[11px] font-bold uppercase tracking-widest text-neutral-400">{owner ? (d.net >= 0 ? "Running tab: you owe THM" : "Running tab: THM owes you") : (d.net >= 0 ? "Isola owes THM" : "THM owes Isola")}</div>
-        <div className="mt-1 text-4xl font-extrabold tabular-nums text-white">{usd(Math.abs(d.net))}</div>
+        <div className="text-[11px] font-bold uppercase tracking-widest text-neutral-400">{owner ? (net >= 0 ? "Running tab: you owe THM" : "Running tab: THM owes you") : (net >= 0 ? "Isola owes THM" : "THM owes Isola")}</div>
+        <div className="mt-1 text-4xl font-extrabold tabular-nums text-white">{usd(Math.abs(net))}</div>
         <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
           <div className="rounded-lg border border-white/10 px-3 py-2">
             <div className="text-neutral-400">Owed to THM</div>
@@ -44,12 +59,15 @@ export default function ThmStatement({ owner = false }: { owner?: boolean }) {
           </div>
           <div className="rounded-lg border border-white/10 px-3 py-2">
             <div className="text-neutral-400">THM owes Isola</div>
-            <div className="font-semibold tabular-nums text-white">{usd(d.owed_to_isola)}</div>
+            <div className="font-semibold tabular-nums text-white">{usd(owedToIsola)}</div>
           </div>
         </div>
         {anyEstimate ? <p className="mt-2 text-xs text-amber-300">Jobs still going are estimates — the split is final at closeout.</p> : null}
         {d.waiting > 0 ? <p className="mt-1 text-xs text-amber-300">{usd(d.waiting)} in receipts waiting for {owner ? "your" : "Mike's"} OK — not counted yet.</p> : null}
+        {snowErr ? <p className="mt-1 text-xs text-amber-300">SNOW didn't load, so it isn't in this balance. Refresh to try again.</p> : null}
       </div>
+
+      {owner && !snowErr && showSnow(snow, today) ? <div className="mt-5"><SnowCard entries={snow} today={today} /></div> : null}
 
       <h2 className="mt-5 text-[11px] font-bold uppercase tracking-widest text-neutral-400">By job</h2>
       <div className="mt-2 space-y-3">
