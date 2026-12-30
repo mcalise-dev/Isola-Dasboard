@@ -12,7 +12,7 @@ export default function OfflineCache() {
   const [offline, setOffline] = useState(false);
   const [pending, setPending] = useState(0);
   useEffect(() => {
-    if ("serviceWorker" in navigator && location.protocol === "https:") {
+    if (false as boolean) { // preview: no offline copy
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
     startOfflineQueue();
