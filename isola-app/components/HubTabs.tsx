@@ -15,7 +15,8 @@ export default function HubTabs() {
   }, [path]);
   // hidden screens stay off the strip, except the one you're on (reached from search)
   const tabs = hit?.entry.tabs?.filter((t) => !t.hidden || t.href === hit.item.href);
-  if (!hit || !tabs || tabs.length < 2 || path.startsWith("/jobs/")) return null;
+  if (path.startsWith("/jobs/")) return null;
+  if (!hit || !tabs || tabs.length < 2) return <div className="h-3 md:hidden" />;
   return (
     <div ref={strip} className="-mx-4 mb-3 flex gap-5 overflow-x-auto border-b border-border px-4 no-scrollbar md:mx-0 md:mb-5 md:gap-6 md:px-0">
       {tabs.map((it) => {

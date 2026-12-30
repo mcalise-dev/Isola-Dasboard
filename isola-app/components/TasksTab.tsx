@@ -188,7 +188,7 @@ export default function TasksTab() {
         </div>
       ) : null}
 
-      <Card className="mb-4 space-y-2 p-2 md:mb-6 md:space-y-2.5 md:p-3.5">
+      <Card className="mb-4 flex flex-col gap-2 p-2 md:mb-6 md:gap-2.5 md:p-3.5">
         <Input placeholder="New task…" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
         <div className={cn("grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1fr)_140px_minmax(0,220px)_auto_auto]", !title.trim() && "max-md:hidden")}>
           <JobPicker jobs={jobs} value={jobId} onChange={setJobId} className="min-w-0 max-md:col-span-2" />

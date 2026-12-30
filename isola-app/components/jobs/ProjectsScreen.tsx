@@ -95,7 +95,7 @@ function Group({ title, jobs, spent, scheduled }: { title: string; jobs: any[]; 
                 <div className="truncate text-xs text-neutral-500">{[j.job_name ? j.customer : null, j.location].filter(Boolean).join(" · ") || STATUS_META[j.status]?.label}</div>
                 <div className="mt-0.5 flex items-center gap-1.5 text-xs">
                   {tag ? <span className={cn("font-semibold", tag.cls)}>{tag.text}</span> : null}
-                  {s ? <span className="tabular-nums text-neutral-500">· ${Math.round(s).toLocaleString()} spent{p ? ` (${pct}%)` : ""}</span> : null}
+                  {s ? <span className="tabular-nums text-neutral-500">{tag ? "· " : ""}${Math.round(s).toLocaleString()} spent{p ? ` (${pct}%)` : ""}</span> : null}
                 </div>
                 {p && s ? <Progress className="mt-1.5" value={pct} tone={pct >= 90 ? "bad" : pct >= 70 ? "warn" : "ok"} /> : null}
               </div>

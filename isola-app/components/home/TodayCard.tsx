@@ -71,7 +71,11 @@ export default function TodayCard({ today, routeUrl }: { today: any[] | null; ro
       ))}
 
       <div className="space-y-2.5 border-t border-border bg-white/[0.02] px-3.5 py-3">
-        <div className="min-w-0"><MyClock jobId={main.job?.id} compact slim /></div>
+        <div className="min-w-0">
+          {/* more than one stop today: say which one the clock is for */}
+          {main.job && groups.length > 1 ? <div className="mb-1.5 truncate text-xs text-neutral-400">My time on <span className="font-semibold text-neutral-200">{main.job.job_name || main.job.customer}</span></div> : null}
+          <MyClock jobId={main.job?.id} compact slim />
+        </div>
         <div className="grid grid-cols-4 gap-1.5">
           {[
             { m: "photo", label: "Photo", icon: Camera },
