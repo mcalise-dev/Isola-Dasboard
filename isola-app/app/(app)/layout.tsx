@@ -20,7 +20,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <TooltipProvider>
       {/* light/dark before first paint (Auto = light 6 AM–6 PM) */}
       <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
-      <div className="flex min-h-screen flex-col">
+      <div className="owner-app flex min-h-screen flex-col">
         <TopBar />
         <Sidebar />
         <div className="flex flex-1 flex-col md:pl-[232px]">

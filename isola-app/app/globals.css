@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* v10 (12/30/26): `own:` = inside the owner app only. The partner page, Tyler's job page and every
+   customer page share components/ui, so spacing changes there are written as own:… and don't reach them. */
+@custom-variant own (&:where(.owner-app *));
+
 /* v4.3 (9/23/26) readability: the smallest text in the app is 13px (was 9–11px).
    v4.5 (9/24/26) design pass: Geist font, black & white with green / amber / red only
    for done / heads-up / late, sentence-case headings, softer cards, motion. */

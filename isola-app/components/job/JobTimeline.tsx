@@ -73,7 +73,7 @@ export default function JobTimeline({ jobId, onEditPlan }: { jobId: string; onEd
     const isToday = d === t;
     const allDone = steps.length > 0 && steps.every((s) => s.done);
     return (
-      <li key={d} className="relative grid grid-cols-[58px_1fr] gap-3 pb-5 last:pb-0">
+      <li key={d} className="relative grid grid-cols-[58px_1fr] gap-3 pb-5 last:pb-0 own:max-md:grid-cols-[52px_1fr] own:max-md:pb-3">
         <div className="text-right">
           <div className={cn("text-[15px] font-semibold leading-tight", isToday ? "text-brand" : "text-white")}>{h.top}</div>
           <div className="text-xs text-neutral-500">{h.sub}</div>
@@ -141,10 +141,10 @@ export default function JobTimeline({ jobId, onEditPlan }: { jobId: string; onEd
     ) : null;
   }
   return (
-    <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5">
-      <div className="mb-4 flex items-center gap-2">
+    <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5 own:max-md:rounded-xl own:max-md:p-3">
+      <div className="mb-4 flex own:max-md:mb-2.5 items-center gap-2">
         <CalendarDays size={17} className="text-neutral-400" />
-        <h2 className="text-[17px] font-semibold text-white">Job timeline</h2>
+        <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">Job timeline</h2>
         {total ? <span className="text-sm text-neutral-500">{done}/{total} steps done</span> : null}
         {onEditPlan ? <button onClick={onEditPlan} className="ml-auto text-sm font-semibold text-neutral-400 hover:text-white">Edit plan</button> : null}
       </div>

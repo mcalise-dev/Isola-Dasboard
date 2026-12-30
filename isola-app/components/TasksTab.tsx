@@ -138,7 +138,7 @@ export default function TasksTab() {
       <SwipeRow key={t.id}
         right={{ label: t.done ? "Reopen" : "Done", icon: t.done ? <Undo2 size={16} /> : <Check size={16} />, tone: "success", onCommit: () => toggle(t) }}
         left={{ label: "Delete", icon: <Trash2 size={16} />, tone: "danger", onCommit: () => remove(t) }}>
-      <Card className="flex min-h-[56px] items-center gap-3 px-3 py-2.5">
+      <Card className="flex min-h-[48px] items-center gap-2.5 px-2.5 py-1.5 md:min-h-[56px] md:gap-3 md:px-3 md:py-2.5">
         <button onClick={() => toggle(t)} aria-label="Toggle done"
           className="-m-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-accent">
           <span className={cn("flex h-5 w-5 items-center justify-center rounded-md border", t.done ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300" : "border-neutral-600 text-transparent hover:text-neutral-500")}>
@@ -157,8 +157,8 @@ export default function TasksTab() {
             {(t as any).auto_key ? <Badge variant="muted" className="ml-1.5 px-1.5 py-0 text-[11px]">auto</Badge> : null}
           </div>
         </div>
-        {!t.done ? <Badge variant={PRIO_VARIANT[t.priority] ?? "muted"} className="shrink-0 capitalize">{t.priority}</Badge> : null}
-        <Button variant="ghost" size="icon" onClick={() => remove(t)} aria-label="Delete" className="shrink-0 text-neutral-500 hover:text-red-300">
+        {!t.done ? <Badge variant={PRIO_VARIANT[t.priority] ?? "muted"} className={cn("shrink-0 capitalize", t.priority !== "high" && "max-md:hidden")}>{t.priority}</Badge> : null}
+        <Button variant="ghost" size="icon" onClick={() => remove(t)} aria-label="Delete" className="shrink-0 text-neutral-500 hover:text-red-300 max-md:-mr-1.5 max-md:w-8 max-md:text-neutral-600">
           <X size={16} />
         </Button>
       </Card>
@@ -180,18 +180,18 @@ export default function TasksTab() {
       {header}
 
       {!loading ? (
-        <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="mb-3 grid grid-cols-4 gap-1.5 md:mb-5 md:gap-3">
           <Stat label="Overdue" value={countOf("overdue")} tone={countOf("overdue") ? "bad" : undefined} onClick={countOf("overdue") ? () => jumpTo("overdue") : undefined} />
-          <Stat label="Due today" value={countOf("today")} tone={countOf("today") ? "warn" : undefined} onClick={countOf("today") ? () => jumpTo("today") : undefined} />
+          <Stat label="Today" value={countOf("today")} tone={countOf("today") ? "warn" : undefined} onClick={countOf("today") ? () => jumpTo("today") : undefined} />
           <Stat label="Open" value={openTasks.length} />
-          <Stat label="Completed" value={doneTasks.length} tone={doneTasks.length ? "ok" : undefined} onClick={doneTasks.length ? () => setShowDone(true) : undefined} />
+          <Stat label="Done" value={doneTasks.length} tone={doneTasks.length ? "ok" : undefined} onClick={doneTasks.length ? () => setShowDone(true) : undefined} />
         </div>
       ) : null}
 
-      <Card className="mb-6 space-y-2.5 p-3.5">
+      <Card className="mb-4 space-y-2 p-2 md:mb-6 md:space-y-2.5 md:p-3.5">
         <Input placeholder="New task…" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
-        <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_140px_minmax(0,220px)_auto_auto]">
-          <JobPicker jobs={jobs} value={jobId} onChange={setJobId} className="min-w-0" />
+        <div className={cn("grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1fr)_140px_minmax(0,220px)_auto_auto]", !title.trim() && "max-md:hidden")}>
+          <JobPicker jobs={jobs} value={jobId} onChange={setJobId} className="min-w-0 max-md:col-span-2" />
           <NativeSelect value={prio} onChange={(e) => setPrio(e.target.value)} aria-label="Priority">
             <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
           </NativeSelect>
@@ -200,20 +200,20 @@ export default function TasksTab() {
             <option value="date">Specific date…</option>
             {TIMEFRAMES.map((t) => <option key={t} value={t}>{t}</option>)}
           </NativeSelect>
-          {when === "date" ? <Input type="date" className="md:w-auto" value={due} onChange={(e) => setDue(e.target.value)} /> : <span className="hidden md:block" />}
-          <Button onClick={add} disabled={!title.trim()}><Plus size={16} /> Add</Button>
+          {when === "date" ? <Input type="date" className="max-md:col-span-2 md:w-auto" value={due} onChange={(e) => setDue(e.target.value)} /> : <span className="hidden md:block" />}
+          <Button onClick={add} disabled={!title.trim()} className="max-md:col-span-2"><Plus size={16} /> Add</Button>
         </div>
       </Card>
 
       {loading ? <ListSkeleton /> : null}
-      <div className="space-y-6">
+      <div className="space-y-4 md:space-y-6">
         {sections.map((s) => (
           <section key={s.key} id={`tasks-${s.key}`} className="scroll-mt-20">
             <SectionTitle>
               <span className={s.cls}>{s.label}</span>
               <span className="ml-1.5 text-sm font-normal text-neutral-500">{s.items.length}</span>
             </SectionTitle>
-            <div className="grid gap-2 md:grid-cols-2">{s.items.map(row)}</div>
+            <div className="grid gap-1.5 md:grid-cols-2 md:gap-2">{s.items.map(row)}</div>
           </section>
         ))}
       </div>

@@ -21,12 +21,12 @@ export function NavLink({ item, on, count, onClick, pinned, onPin, expanded, onE
     <div className="group relative">
       <Link href={item.href} onClick={onClick} aria-current={on ? "page" : undefined}
         className={cn("flex items-center gap-2.5 rounded-lg px-2.5 font-medium transition-colors",
-          sub ? "ml-2 min-h-[40px] text-[13.5px] md:min-h-[32px]" : "min-h-[44px] text-[14px] md:min-h-[36px]",
-          onPin && onExpand ? "pr-[4.5rem]" : onPin || onExpand ? "pr-9" : "",
+          sub ? "ml-2 min-h-[40px] text-[13.5px] md:min-h-[32px]" : "min-h-[42px] text-[14px] md:min-h-[36px]",
+          onPin && onExpand ? "pr-[4.5rem] md:pr-9 md:group-hover:pr-[4.5rem]" : onExpand ? "pr-9" : onPin ? "pr-9" : "",
           on ? "bg-brand/[0.10] text-white shadow-[inset_2px_0_0_var(--color-brand)]" : "text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-100")}>
         <Icon size={16} strokeWidth={2} className={on ? "text-brand" : "text-neutral-500 group-hover:text-neutral-300"} />
         <span className="flex-1 truncate">{item.label}</span>
-        {count ? <span className={cn("min-w-[20px] rounded-full px-1.5 text-center text-[11px] font-bold leading-5", URGENT.has(item.badge ?? "") ? "bg-red-500/90 text-white" : "bg-white/10 text-neutral-200")}>{count}</span> : null}
+        {count ? <span className={cn("min-w-[20px] rounded-full px-1.5 text-center text-[11px] font-bold leading-5", URGENT.has(item.badge ?? "") ? "bg-red-500/90 text-white" : "text-neutral-400")}>{count}</span> : null}
       </Link>
       {onPin ? (
         <button onClick={onPin} aria-label={pinned ? `Unpin ${item.label}` : `Pin ${item.label}`} title={pinned ? "Unpin" : "Pin to top"}
@@ -56,7 +56,7 @@ export function NavGroups({ onNavigate }: { onNavigate?: () => void }) {
   const a = useAttention();
   const [shut, setShut] = useState<Record<string, boolean>>({});
   const [pins, setPins] = useState<string[]>([]);
-  // which entries show their screens; the entry you're in is always open
+  // which entries show their screens (the arrow; remembered on this device)
   const [openKeys, setOpenKeys] = useState<Record<string, boolean>>({});
   useEffect(() => { try { setOpenKeys(JSON.parse(localStorage.getItem("isola.nav.open") || "{}")); } catch {} }, []);
   const toggleOpen = (k: string, now: boolean) => setOpenKeys((o) => { const n = { ...o, [k]: !now }; try { localStorage.setItem("isola.nav.open", JSON.stringify(n)); } catch {} return n; });
@@ -88,7 +88,8 @@ export function NavGroups({ onNavigate }: { onNavigate?: () => void }) {
     const k = e.key ?? e.href;
     const inHere = hit?.entry === e;
     const many = screens.length > 1;
-    const isOpen = many && (openKeys[k] ?? inHere);
+    // v10: the page's own tab strip lists these screens, so the menu opens them only when asked
+    const isOpen = many && !!openKeys[k];
     return (
       <div key={e.href + e.label}>
         <NavLink item={shown} on={inHere && !isOpen} count={isOpen ? 0 : total} onClick={onNavigate}
@@ -107,7 +108,7 @@ export function NavGroups({ onNavigate }: { onNavigate?: () => void }) {
   };
   const pinnedItems = pins.map((h) => ALL_ITEMS.find((x) => x.item.href === h)?.item).filter(Boolean) as NavItem[];
   return (
-    <nav className="space-y-4">
+    <nav className="space-y-3 md:space-y-4">
       <NavLink item={HOME} on={hit?.entry === HOME} count={screensOf(HOME).reduce((t, i) => t + cnt(i), 0)} onClick={onNavigate} />
       {pinnedItems.length ? (
         <div>

@@ -109,6 +109,34 @@ function Fold({ id, title, hint, defaultOpen = false, children }: { id: string; 
   );
 }
 
+// v10: a right-rail card. Desktop: a card, as before. On a phone or tablet the rail sits under the page,
+// so each one is a single line that opens. Tyler's page (plain) keeps the open card.
+function RailCard({ title, desk, plain, gap = "", children }: { title: string; desk?: string; plain?: boolean; gap?: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const head = desk ? <h3 className={cn(gap, "text-[15px] font-semibold text-white", !plain && "max-lg:hidden")}>{desk}</h3> : null;
+  if (plain) return <Card className="p-4">{head}{children}</Card>;
+  return (
+    <Card className="max-lg:rounded-none max-lg:border-0 lg:p-4">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[44px] w-full items-center px-3.5 text-left text-sm font-semibold text-white lg:hidden">
+        {title}<ChevronDown size={16} className={cn("ml-auto text-neutral-500 transition-transform", open && "rotate-180")} />
+      </button>
+      <div className={cn("max-lg:px-3.5 max-lg:pb-3", !open && "max-lg:hidden")}>{head}{children}</div>
+    </Card>
+  );
+}
+
+// scope and notes: four lines on a phone, the rest on a tap
+function LongText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 180 || text.split("\n").length > 4;
+  return (
+    <>
+      <p className={cn("whitespace-pre-wrap text-sm leading-relaxed text-neutral-300", !open && "own:max-md:line-clamp-4")}>{text}</p>
+      {long ? <button onClick={() => setOpen(!open)} className="hidden min-h-[36px] text-[13px] font-semibold text-neutral-400 own:max-md:inline-block">{open ? "Show less" : "Show all"}</button> : null}
+    </>
+  );
+}
+
 export function nextStep(j: any, ctx: { walked: boolean; drafting: boolean; scheduled: boolean }) {
   const today = todayISO();
   if (j.status === "lead") return { label: "Worth pricing, move to Awaiting quote", icon: ThumbsUp, patch: { status: "quote" }, toast: "Moved to Awaiting quote" };
@@ -281,24 +309,24 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
   return (
     <div>
       {/* header */}
-      <div className="mb-4">
-        <div className="mb-2 flex items-center gap-1.5 text-[13px] text-neutral-500">
+      <div className="mb-4 own:max-md:mb-3 own:max-md:pt-3">
+        <div className="mb-2 flex items-center gap-1.5 text-[13px] text-neutral-500 own:max-md:hidden">
           <Link href={home} className="inline-flex items-center gap-1 hover:text-white"><ChevronLeft size={15} /> {partner ? "THM jobs" : "Pipeline"}</Link>
           {job.customer ? <><span>/</span>{job.customer_id ? <Link href={`/customers/${job.customer_id}`} className="truncate hover:text-white">{job.customer}</Link> : <span className="truncate">{job.customer}</span>}</> : null}
         </div>
-        <div className="flex flex-wrap items-start gap-3">
+        <div className="flex flex-wrap items-start gap-3 own:max-md:gap-2">
           <div className="min-w-0 flex-1">
-            <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+            <div className="mb-1.5 flex flex-wrap items-center gap-1.5 own:max-md:mb-1">
               <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold", STATUS_META[job.status]?.cls)}>{STATUS_META[job.status]?.label}</span>
               {job.paid_date ? <Badge variant="success">Paid</Badge> : job.invoiced_date ? <Badge variant="warning">Invoiced</Badge> : null}
               {job.status === "awaiting" && job.quoted_date ? <Badge variant={daysSince(job.quoted_date) > 30 ? "danger" : daysSince(job.quoted_date) > 14 ? "warning" : "muted"}>{daysSince(job.quoted_date)}d out</Badge> : null}
               {job.priority ? <Badge variant="warning"><Star size={11} /> Priority</Badge> : null}
               {job.contract_holder === "thm" ? <Badge variant="warning">THM contract</Badge> : job.partner ? <Badge variant="muted">With {partnerLabel(job.partner)}</Badge> : null}
             </div>
-            <h1 className="text-2xl font-semibold leading-tight text-white md:text-[28px]">{job.job_name || job.customer}</h1>
-            <p className="mt-1 truncate text-sm text-neutral-400">{[job.customer, job.location, job.job].filter(Boolean).join(" · ") || "—"}</p>
+            <h1 className="text-2xl font-semibold leading-tight text-white own:max-md:text-xl md:text-[28px]">{job.job_name || job.customer}</h1>
+            <p className="mt-1 truncate text-sm text-neutral-400 own:max-md:mt-0 own:max-md:text-[13px]">{[job.customer, job.location, job.job].filter(Boolean).join(" · ") || "—"}</p>
           </div>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto own:max-sm:[&>*]:h-9 own:max-sm:[&>a]:flex-1 own:max-sm:[&>button]:flex-1 own:max-sm:[&>button:last-child]:flex-none">
             {tel.length >= 7 ? <Button asChild variant="outline" size="sm"><a href={`tel:${tel.slice(0, 11)}`}><Phone size={15} /> Call</a></Button> : null}
             {job.location ? <Button asChild variant="outline" size="sm"><a href={`https://maps.google.com/?q=${encodeURIComponent(job.location)}`} target="_blank" rel="noreferrer"><Navigation size={15} /> Map</a></Button> : null}
             <Button variant="outline" size="sm" onClick={() => editJob(job)}><Pencil size={15} /> Edit</Button>
@@ -332,7 +360,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
           <Button size="sm" variant="outline" className="ml-auto" onClick={() => patch({ status: job.quoted_date ? "awaiting" : "quote" }, "Back in the pipeline")}>Back to {job.quoted_date ? "Sent" : "Awaiting quote"}</Button>
         </div>
       ) : null}
-      {job.status === "lost" ? null : <Stepper className="mb-4" steps={STEPS} current={current} done={(i) => doneFlags[i]} onPick={pickStep} />}
+      {job.status === "lost" ? null : <Stepper className="mb-4 own:max-md:mb-2" steps={STEPS} current={current} done={(i) => doneFlags[i]} onPick={pickStep} />}
 
       {lostPick ? (
         <Card className="mb-4 p-4">
@@ -345,12 +373,28 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
       ) : null}
 
       {step && StepIcon ? (
-        <button onClick={runStep} className="mb-5 flex w-full items-center gap-3 rounded-xl bg-brand px-4 py-3 text-left text-neutral-950 transition-transform active:scale-[.995] lg:hidden">
-          <StepIcon size={20} strokeWidth={2.4} /><span className="flex-1 text-base font-semibold">{step.label}</span><ArrowRight size={18} className="opacity-60" />
+        <button onClick={runStep} className="mb-5 flex w-full items-center gap-3 rounded-xl bg-brand px-4 py-3 text-left text-neutral-950 transition-transform active:scale-[.995] own:max-md:mb-3 own:max-md:gap-2.5 own:max-md:px-3.5 own:max-md:py-2.5 lg:hidden">
+          <StepIcon size={20} strokeWidth={2.4} /><span className="flex-1 text-base font-semibold own:max-md:text-[15px]">{step.label}</span><ArrowRight size={18} className="opacity-60" />
         </button>
       ) : null}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {/* v10, phone: the three numbers first; tap for the Money tab. Desktop has them in the right rail. */}
+      {partner ? null : (
+        <button onClick={() => setTab("money")} className="mb-2 grid w-full grid-cols-3 gap-px overflow-hidden rounded-xl border border-border bg-border text-left lg:hidden">
+          {[
+            { k: tmPrior > 0 ? "Owed" : isTm ? "Billed" : "Contract", v: tmPrior > 0 ? money(tmOpen) : isTm ? (tmBilled == null ? "—" : `$${Math.round(tmBilled).toLocaleString()}`) : fmtPrice(job.price) || "—", c: "text-white" },
+            { k: "Spent", v: `$${Math.round(spent).toLocaleString()}`, c: "text-white" },
+            { k: "Margin", v: mPct == null ? "—" : `${mPct}%`, c: mPct == null ? "text-neutral-500" : mPct < 10 ? "text-red-300" : mPct < 30 ? "text-amber-300" : "text-emerald-300" },
+          ].map((x) => (
+            <span key={x.k} className="min-w-0 bg-card px-3 py-1.5">
+              <span className="block text-xs text-neutral-500">{x.k}</span>
+              <span className={cn("block truncate text-[15px] font-semibold tabular-nums", x.c)}>{x.v}</span>
+            </span>
+          ))}
+        </button>
+      )}
+
+      <div className="grid items-start gap-6 own:max-lg:gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* main */}
         <div className="min-w-0">
           <Tabs value={tab} onValueChange={setTab}>
@@ -363,22 +407,24 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
               <TabsTrigger value="photos">Photos</TabsTrigger>
               {partner ? null : <TabsTrigger value="proposal">Proposal</TabsTrigger>}
             </TabsList>
-            <TabsContent value="overview" className="space-y-6">
+            <TabsContent value="overview">
+              {/* phone order: clock, timeline, tasks, scope, notes, proposal, phase plan, activity */}
+              <div className="space-y-6 own:max-md:flex own:max-md:flex-col own:max-md:gap-4 own:max-md:space-y-0">
               {/* v8.4: the shortcut tiles are gone — they repeated the tabs. The supplier phone book moved to Schedule. */}
-              <JobTimeline jobId={job.id} onEditPlan={() => setTab("plan")} />
-              <section>
-                <h2 className="mb-2 text-[17px] font-semibold text-white">Scope of work</h2>
-                {job.scope_of_work ? <p className="whitespace-pre-wrap text-sm leading-relaxed text-neutral-300">{job.scope_of_work}</p>
+              <div className="own:max-md:order-2"><JobTimeline jobId={job.id} onEditPlan={() => setTab("plan")} /></div>
+              <section className="own:max-md:order-4">
+                <h2 className="mb-2 text-[17px] font-semibold text-white own:max-md:text-[15px]">Scope of work</h2>
+                {job.scope_of_work ? <LongText text={job.scope_of_work} />
                   : <button onClick={() => editJob(job)} className="text-sm text-neutral-500 hover:text-white">No scope written yet. Add one</button>}
               </section>
               {job.notes ? (
-                <section>
-                  <h2 className="mb-2 text-[17px] font-semibold text-white">Notes</h2>
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-neutral-300">{job.notes}</p>
+                <section className="own:max-md:order-5">
+                  <h2 className="mb-2 text-[17px] font-semibold text-white own:max-md:text-[15px]">Notes</h2>
+                  <LongText text={job.notes} />
                 </section>
               ) : null}
-              <section>
-                <h2 className="mb-2 text-[17px] font-semibold text-white">Proposal</h2>
+              <section className="own:max-md:order-6">
+                <h2 className="mb-2 text-[17px] font-semibold text-white own:max-md:text-[15px]">Proposal</h2>
                 <div className="flex flex-wrap gap-1.5">
                   {["sent", "signed", "declined"].map((p) => (
                     <Button key={p} size="sm" variant={job.proposal_status === p ? "default" : "outline"} onClick={() => {
@@ -396,9 +442,9 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
                   </p>
                 ) : null}
               </section>
-              <section className="grid gap-4 md:grid-cols-2">
-                <div><MyClock jobId={job.id} compact /></div>
-                <button onClick={() => setTab("plan")} className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 text-left hover:border-white/20">
+              <section className="grid gap-4 md:grid-cols-2 own:max-md:contents">
+                <div className="own:max-md:order-1"><MyClock jobId={job.id} compact slim={!partner} /></div>
+                <button onClick={() => setTab("plan")} className="own:max-md:order-7 own:max-md:p-3 own:md:py-2.5 flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 text-left hover:border-white/20">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-white"><ListChecks size={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] font-semibold text-white">Phase plan</span>
@@ -407,8 +453,9 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
                   <ArrowRight size={16} className="shrink-0 text-neutral-500" />
                 </button>
               </section>
-              <section id="sec-tasks" className="scroll-mt-24"><TasksPanel jobId={job.id} /></section>
-              <section id="sec-activity" className="scroll-mt-24"><ActivityPanel job={job} extra={{ costs: partner ? [] : costs, visits }} /></section>
+              <section id="sec-tasks" className="scroll-mt-24 own:max-md:order-3"><TasksPanel jobId={job.id} /></section>
+              <section id="sec-activity" className="scroll-mt-24 own:max-md:order-8"><ActivityPanel job={job} extra={{ costs: partner ? [] : costs, visits }} /></section>
+              </div>
             </TabsContent>
 
             <TabsContent value="photos" className="space-y-8">
@@ -419,15 +466,15 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
             {partner ? null : <TabsContent value="proposal" className="space-y-8">
               <JobBuild jobId={job.id} />
               <section className="space-y-3">
-                <h2 className="text-[17px] font-semibold text-white">Proposal & document studio</h2>
+                <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">Proposal & document studio</h2>
                 <DocStudioPanel job={job} />
               </section>
               <section id="sec-proposal-links" className="scroll-mt-24 space-y-3">
-                <h2 className="text-[17px] font-semibold text-white">Client link, signature & change orders</h2>
+                <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">Client link, signature & change orders</h2>
                 <ProposalPanel jobId={job.id} />
               </section>
               <section id="sec-siteline" className="scroll-mt-24 space-y-4">
-                <h2 className="text-[17px] font-semibold text-white">SiteLine</h2>
+                <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">SiteLine</h2>
                 <SiteLinePanel jobId={job.id} />
               </section>
               <section id="sec-docs" className="scroll-mt-24"><DocsPanel jobId={job.id} /></section>
@@ -438,7 +485,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
             <TabsContent value="plan" className="space-y-4">
               <section id="sec-plan" className="scroll-mt-24 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-[17px] font-semibold text-white">Phase plan</h2>
+                  <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">Phase plan</h2>
                   {partner ? null : (
                     <button onClick={() => setVendorsOpen(true)} className="ml-auto inline-flex min-h-[40px] items-center gap-2 text-sm font-semibold text-neutral-400 hover:text-white">
                       <Truck size={16} /> Supplier phone book
@@ -468,7 +515,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
               {/* Tyler (partner) sees only what THM is owed: his split and what's paid back. No price, no job costs, no Isola numbers. */}
               {partner ? (
                 <section id="sec-thm" className="scroll-mt-24 space-y-3">
-                  <h2 className="text-[17px] font-semibold text-white">What THM is owed</h2>
+                  <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">What THM is owed</h2>
                   <ThmJobOwed jobId={job.id} />
                   <ThmPanel job={job} onChange={load} partner />
                 </section>
@@ -482,24 +529,24 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
               </section>
               {partner ? null : (
                 <section id="sec-studio" className="scroll-mt-24 space-y-3">
-                  <h2 className="text-[17px] font-semibold text-white">Invoices, proposals & change orders</h2>
+                  <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">Invoices, proposals & change orders</h2>
                   <DocStudioPanel job={job} />
                 </section>
               )}
               <section className="space-y-6">
-                <h2 className="text-[17px] font-semibold text-white">Payments & change orders</h2>
+                <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">Payments & change orders</h2>
                 <MoneyPanel job={job} />
                 {isTm ? null : <TmJobBill jobId={job.id} onChanged={load} />}
               </section>
               {withThm ? (
                 <section id="sec-thm" className="scroll-mt-24 space-y-4">
-                  <h2 className="text-[17px] font-semibold text-white">THM</h2>
+                  <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">THM</h2>
                   <ThmPanel job={job} onChange={load} showBill={!partner && job.billing_type === "tm"} />
                 </section>
               ) : null}
               {withPartner ? (
                 <section id={`sec-${withPartner.section}`} className="scroll-mt-24 space-y-4">
-                  <h2 className="text-[17px] font-semibold text-white">{withPartner.short}</h2>
+                  <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">{withPartner.short}</h2>
                   <PartnerPanel job={job} onChange={load} />
                 </section>
               ) : null}
@@ -518,7 +565,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
         </div>
 
         {/* right rail */}
-        <aside className="space-y-4 lg:sticky lg:top-[76px]">
+        <aside className="space-y-4 own:max-lg:space-y-0 own:max-lg:divide-y own:max-lg:divide-border own:max-lg:overflow-hidden own:max-lg:rounded-xl own:max-lg:border own:max-lg:border-border own:max-lg:bg-card lg:sticky lg:top-[76px]">
           {step && StepIcon ? (
             <button onClick={runStep} className="hidden w-full items-center gap-3 rounded-xl bg-brand px-4 py-3 text-left text-neutral-950 transition-colors hover:bg-brand-dark lg:flex">
               <StepIcon size={18} strokeWidth={2.4} /><span className="flex-1 text-sm font-semibold">{step.label}</span><ArrowRight size={16} className="opacity-60" />
@@ -531,8 +578,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
               <ThmJobOwed jobId={job.id} />
             </Card>
           ) : (
-          <Card className="p-4">
-            <h3 className="mb-2 text-[15px] font-semibold text-white">Money</h3>
+          <RailCard title="Invoice & payment" desk="Money" plain={partner} gap="mb-2">
             <div className="grid grid-cols-3 gap-2">
               {tmPrior > 0 ? (
                 <div><div className="truncate text-xs text-neutral-500">Owed{job.qbo_invoice_ref ? ` · #${job.qbo_invoice_ref}` : ""}</div><div className="truncate text-lg font-semibold tabular-nums text-white">{money(tmOpen)}</div><div className="truncate text-[11px] text-neutral-500">${Math.round(tmBilled ?? 0).toLocaleString()} billed to date</div></div>
@@ -553,31 +599,28 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
             {job.contract_holder === "thm" ? <KV k="Contract holder">THM</KV> : null}
             {withThm ? <KV k="THM deal"><button className="hover:underline" onClick={() => setTab("thm")}>{job.thm_deal === "split" ? (job.partner_share ? `50/50 of net · THM $${Math.round(Number(job.partner_share)).toLocaleString()}` : "50/50 of net") : "Reimburse time + equipment"}</button></KV> : null}
             {withPartner ? <KV k={`${withPartner.short} deal`}><button className="hover:underline" onClick={() => setTab(withPartner.section)}>{job.thm_deal === "split" ? (job.partner_share ? `50/50 of net · $${Math.round(Number(job.partner_share)).toLocaleString()} to them` : "50/50 of net") : "Pay labor + equipment"}</button></KV> : null}
-          </Card>
+          </RailCard>
           )}
 
-          <Card className="p-4">
-            <h3 className="mb-1 text-[15px] font-semibold text-white">Customer</h3>
+          <RailCard title="Customer" desk="Customer" plain={partner} gap="mb-1">
             <KV k="Customer">{job.customer_id ? <Link href={`/customers/${job.customer_id}`} className="inline-flex items-center gap-1 hover:underline"><Building2 size={13} /> {job.customer}</Link> : job.customer}</KV>
             {job.contact_name || customer?.contact_name ? <KV k="Contact">{job.contact_name || customer?.contact_name}</KV> : null}
             {tel ? <KV k="Phone"><a href={`tel:${tel}`} className="hover:underline">{job.contact_phone || customer?.phone}</a></KV> : null}
             {customer?.email ? <KV k="Email"><a href={`mailto:${customer.email}`} className="hover:underline">{customer.email}</a></KV> : null}
             {job.location ? <KV k="Site">{property?.label ? `${property.label} · ` : ""}{job.location}</KV> : null}
             {property?.access_notes ? <KV k="Access">{property.access_notes}</KV> : null}
-          </Card>
+          </RailCard>
 
-          <Card className="p-4">
-            <h3 className="mb-1 text-[15px] font-semibold text-white">Dates</h3>
+          <RailCard title="Dates" desk="Dates" plain={partner} gap="mb-1">
             <KV k="Added">{fmtDate(String(job.created_at).slice(0, 10))}</KV>
             <KV k="Quoted">{fmtDate(job.quoted_date)}</KV>
             <KV k="Won">{fmtDate(job.won_date)}</KV>
             <KV k="Start">{fmtDate(job.start_date)}</KV>
             <KV k="On the schedule">{sched.length ? `${sched.length} day${sched.length === 1 ? "" : "s"}` : "—"}</KV>
             <KV k="Completed">{fmtDate(job.completed_date)}</KV>
-          </Card>
+          </RailCard>
 
-          <Card className="p-4">
-            <h3 className="mb-2 text-[15px] font-semibold text-white">Where it came from</h3>
+          <RailCard title="Where it came from" desk="Where it came from" plain={partner} gap="mb-2">
             <div className="grid grid-cols-2 gap-2">
               <NativeSelect value={job.lead_source ?? ""} onChange={(e) => setField("lead_source", e.target.value || null)} className="h-9 text-[13px]" aria-label="Lead source">
                 <option value="">Source not set</option>
@@ -585,9 +628,9 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
               </NativeSelect>
               <Input key={job.referred_by ?? ""} defaultValue={job.referred_by ?? ""} placeholder="Referred by" className="h-9 text-[13px]" onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== (job.referred_by ?? null)) setField("referred_by", v); }} />
             </div>
-          </Card>
+          </RailCard>
 
-          <Card className="p-4"><JobbookCard jobId={job.id} /></Card>
+          <RailCard title="Jobbook" plain={partner}><JobbookCard jobId={job.id} /></RailCard>
         </aside>
       </div>
     </div>

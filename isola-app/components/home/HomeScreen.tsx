@@ -1,4 +1,6 @@
 "use client";
+// v10 (12/30/26): tighter. One strip for the money, five things that need you on a phone (eight on
+// desktop) with the rest a tap away, and nothing shown twice.
 // v4.6 Home: a one-line brief, the money at a glance, a "needs attention" list you can
 // clear (Linear inbox), today on site, and the next 7 days on the right.
 import { useEffect, useMemo, useState } from "react";
@@ -12,12 +14,13 @@ import PayHeadline from "@/components/home/PayHeadline";
 import TodayCard from "@/components/home/TodayCard";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Stat, Empty, SectionTitle } from "@/components/ui/bits";
+import { Empty } from "@/components/ui/bits";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Segmented } from "@/components/ui/tabs";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { typeOf, timeWindow, isOutside } from "@/lib/schedule";
-import { Check, Clock, Navigation, Camera, UserPlus, ListChecks, Plus, ChevronRight, CalendarDays, Sparkles, X } from "lucide-react";
+import { Check, Clock, Navigation, Camera, UserPlus, ListChecks, Plus, ChevronRight, MoreVertical, X } from "lucide-react";
 
 const DOT: Record<Level, string> = { high: "bg-red-400", mid: "bg-amber-400", low: "bg-neutral-500" };
 const KIND_DOT: Record<string, string> = { work: "bg-brand", visit: "bg-emerald-400", task: "bg-neutral-500", start: "bg-brand", invoice: "bg-amber-400" };
@@ -40,6 +43,8 @@ export default function HomeScreen() {
   // which money tile is open: tapping a tile lists what makes up its number
   const [tile, setTile] = useState<null | "owed" | "pipeline" | "booked" | "invoice">(null);
   const pick = (k: NonNullable<typeof tile>) => setTile((cur) => (cur === k ? null : k));
+  const [showAll, setShowAll] = useState(false);
+  const [weekOpen, setWeekOpen] = useState(false);
   const [today, setToday] = useState<any[] | null>(null);
   const t = todayISO();
 
@@ -54,7 +59,7 @@ export default function HomeScreen() {
 
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const dateLine = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const dateLine = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 
   const group = (i: AttnItem) => i.kind.includes("invoice") || i.kind === "To invoice" || i.kind === "Receipts" ? "money"
     : i.kind.includes("Follow") || i.kind.includes("review") ? "marketing" : "jobs";
@@ -90,76 +95,117 @@ export default function HomeScreen() {
     return out;
   }, [a]);
 
+  // v10: Today's card already lists today's stops, and a job with a crew and a truck is one line, not two
+  const week = useMemo(() => days.map((day) => {
+    const evs: typeof day.evs = [];
+    day.evs.forEach((e) => {
+      if (day.date === t && e.kind === "work") return;
+      const same = e.kind === "work" ? evs.find((x) => x.kind === "work" && x.href === e.href && x.title === e.title) : undefined;
+      if (!same) evs.push({ ...e }); else if (e.sub.length > same.sub.length) same.sub = e.sub;
+    });
+    return { ...day, evs };
+  }).filter((day) => day.evs.length), [days, t]);
+  const cell = "min-w-0 bg-card px-3.5 py-2.5 text-left hover:bg-accent lg:px-4 lg:py-3";
+  const tiles = a ? [
+    { k: "owed" as const, label: "Owed to me", value: k$(a.money.totalAr), hint: a.money.overdue ? <span className="text-red-300">{k$(a.money.overdue)} overdue</span> : `${a.money.owedCount} job${a.money.owedCount === 1 ? "" : "s"} unpaid` },
+    { k: "invoice" as const, label: "Ready to invoice", value: k$(a.money.toInvoice), warn: !!a.money.toInvoice, hint: a.badges.jobs ? `${a.badges.jobs} finished` : "All caught up" },
+    { k: "pipeline" as const, label: "Waiting on approval", value: k$(a.money.pipeline), hint: `${a.counts.awaiting ?? 0} proposals out` },
+    { k: "booked" as const, label: "Booked work", value: k$(a.money.booked), hint: `${(a.counts.booked ?? 0) + (a.counts.progress ?? 0)} jobs` },
+  ] : null;
+  const rowsShown = showAll ? items.slice(0, 25) : items.slice(0, 8);
+
   return (
     <div>
-      <div className="mb-5">
-        <div className="text-[13px] text-neutral-500">{dateLine}</div>
-        <h1 className="mt-0.5 text-2xl font-semibold text-white md:text-[28px]">{hello}, Mike</h1>
-        <div className="mt-3 flex items-start gap-3 rounded-xl border border-border bg-card px-4 py-3">
-          <Sparkles size={18} className="mt-0.5 shrink-0 text-neutral-400" />
-          {a ? <p className="text-[15px] leading-snug text-neutral-200">{brief}</p> : <div className="skeleton h-5 w-full max-w-xl" />}
+      <div className="mb-3 md:mb-5 md:flex md:items-end md:gap-8">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2.5">
+            <h1 className="text-xl font-semibold text-white md:text-2xl">{hello}, Mike</h1>
+            <span className="truncate text-[13px] text-neutral-500">{dateLine}</span>
+          </div>
+          {a ? <p className="mt-0.5 text-[13px] leading-snug text-neutral-400 md:mt-1 md:text-sm">{brief}</p> : <div className="skeleton mt-1.5 h-4 w-full max-w-xl" />}
+        </div>
+        {/* phone: the round + button opens the same forms */}
+        <div className="hidden shrink-0 items-center gap-1 lg:flex">
+          <Button variant="ghost" size="sm" onClick={() => openNew("receipt")}><Camera size={15} /> Receipt</Button>
+          <Button variant="ghost" size="sm" onClick={() => openNew("lead")}><UserPlus size={15} /> Lead</Button>
+          <Button variant="ghost" size="sm" onClick={() => openNew("task")}><ListChecks size={15} /> Task</Button>
+          <Button variant="ghost" size="sm" onClick={() => openNew("job")}><Plus size={15} /> Job</Button>
         </div>
       </div>
 
-      <TodayCard today={today} routeUrl={routeUrl} />
+      {/* phone order: today, money, needs attention, week. Desktop: money across the top, attention left, day and week right. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto_1fr] lg:gap-6">
+        <div className="min-w-0 lg:col-start-2 lg:row-start-2"><TodayCard today={today} routeUrl={routeUrl} /></div>
 
-      <PayHeadline />
-
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {a ? <>
-          <Stat label="Owed to me" value={k$(a.money.totalAr)} hint={a.money.overdue ? <span className="text-red-300">{k$(a.money.overdue)} overdue</span> : `${a.money.owedCount} job${a.money.owedCount === 1 ? "" : "s"} not paid yet`} onClick={() => pick("owed")} className={cn(tile === "owed" && "border-white/30")} />
-          <Stat label="Waiting on approval" value={k$(a.money.pipeline)} hint={`${a.counts.awaiting ?? 0} proposals out`} onClick={() => pick("pipeline")} className={cn(tile === "pipeline" && "border-white/30")} />
-          <Stat label="Booked work" value={k$(a.money.booked)} hint={`${(a.counts.booked ?? 0) + (a.counts.progress ?? 0)} jobs booked or running`} onClick={() => pick("booked")} className={cn(tile === "booked" && "border-white/30")} />
-          <Stat label="Ready to invoice" value={k$(a.money.toInvoice)} tone={a.money.toInvoice ? "warn" : undefined} hint={a.badges.jobs ? `${a.badges.jobs} finished, not invoiced` : "All caught up"} onClick={() => pick("invoice")} className={cn(tile === "invoice" && "border-white/30")} />
-        </> : [0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-[86px]" />)}
-      </div>
-      {a && tile ? <TileList kind={tile} a={a} onClose={() => setTile(null)} /> : null}
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-7">
-          <section>
-            <SectionTitle right={<Segmented value={filter} onChange={(v) => setFilter(v as typeof filter)} options={[{ value: "all", label: "All" }, { value: "money", label: "Money" }, { value: "jobs", label: "Jobs" }, { value: "marketing", label: "Marketing" }]} />}>
-              Needs attention {a ? <span className="ml-1 text-sm font-normal text-neutral-500">{items.length}</span> : null}
-            </SectionTitle>
-            {!a ? <div className="space-y-2">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-14" />)}</div>
-              : !items.length ? <Empty icon={<Check size={26} />} title="All clear" body={hidden ? `${hidden} item${hidden === 1 ? "" : "s"} snoozed.` : "Nothing needs you right now."} action={hidden ? <Button variant="outline" size="sm" onClick={clear}>Show snoozed</Button> : undefined} />
-              : (
-                <div className="overflow-hidden rounded-xl border border-border">
-                  {items.slice(0, 25).map((i) => (
-                    <div key={i.id} className="group flex items-center gap-3 border-b border-border bg-card px-4 py-3 last:border-0 hover:bg-white/[0.03]">
-                      <span className={cn("h-2 w-2 shrink-0 rounded-full", DOT[i.level])} />
-                      <Link href={i.href} className="min-w-0 flex-1">
-                        <div className="text-xs font-semibold text-neutral-500">{i.kind}</div>
-                        <div className="truncate text-sm font-medium text-white">{i.title}</div>
-                        <div className="truncate text-xs text-neutral-400">{i.sub}</div>
-                      </Link>
-                      <div className="flex shrink-0 items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100">
-                        <Tip label="Snooze until tomorrow"><button onClick={() => snooze(i.id, 1)} className="rounded-md p-2 text-neutral-500 hover:bg-accent hover:text-white" aria-label="Snooze"><Clock size={16} /></button></Tip>
-                        <Tip label="Hide for a week"><button onClick={() => snooze(i.id, 7)} className="rounded-md p-2 text-neutral-500 hover:bg-accent hover:text-white" aria-label="Hide for a week"><Check size={16} /></button></Tip>
-                      </div>
-                      <ChevronRight size={16} className="hidden shrink-0 text-neutral-600 md:block" />
-                    </div>
-                  ))}
-                  {items.length > 25 ? <div className="bg-card px-4 py-2.5 text-xs text-neutral-500">+ {items.length - 25} more</div> : null}
+        <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-5">
+            <PayHeadline />
+            {tiles ? tiles.map((x) => (
+              <button key={x.k} onClick={() => pick(x.k)} aria-expanded={tile === x.k} className={cn(cell, tile === x.k && "bg-accent shadow-[inset_0_-2px_0_var(--color-brand)]")}>
+                <div className="truncate text-xs font-medium text-neutral-400 lg:text-[13px]">{x.label}</div>
+                <div className="flex items-baseline gap-2 lg:mt-1 lg:block">
+                  <span className={cn("text-lg font-semibold tabular-nums tracking-tight lg:text-2xl", x.warn ? "text-amber-300" : "text-white")}>{x.value}</span>
+                  <span className="min-w-0 truncate text-xs text-neutral-500 lg:mt-0.5 lg:block">{x.hint}</span>
                 </div>
-              )}
-            {hidden && items.length ? <button onClick={clear} className="mt-2 text-xs text-neutral-500 hover:text-white">{hidden} snoozed · show</button> : null}
-          </section>
-
-          {/* v8.4: "On site today" moved up into the Today card */}
+              </button>
+            )) : [0, 1, 2, 3].map((i) => <div key={i} className="h-[56px] bg-card p-3 lg:h-[92px]"><div className="skeleton h-full" /></div>)}
+          </div>
+          {a && tile ? <TileList kind={tile} a={a} onClose={() => setTile(null)} /> : null}
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-[76px]">
-          <Card className="p-4">
-            <div className="mb-2 flex items-center gap-2"><CalendarDays size={16} className="text-neutral-400" /><h3 className="text-[15px] font-semibold text-white">Next 7 days</h3>
-              <Link href="/schedule" className="ml-auto text-xs font-semibold text-neutral-500 hover:text-white">Calendar</Link></div>
+        <section className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-2">
+          <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 md:mb-2.5">
+            <h2 className="text-[15px] font-semibold text-white md:text-[17px]">Needs attention {a ? <span className="ml-0.5 text-sm font-normal text-neutral-500">{items.length}</span> : null}</h2>
+            <Segmented className={cn("ml-auto", !showAll && filter === "all" && "max-md:hidden")} value={filter} onChange={(v) => setFilter(v as typeof filter)}
+              options={[{ value: "all", label: "All" }, { value: "money", label: "Money" }, { value: "jobs", label: "Jobs" }, { value: "marketing", label: "Marketing" }]} />
+          </div>
+          {!a ? <div className="space-y-2">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-12" />)}</div>
+            : !items.length ? <Empty icon={<Check size={26} />} title="All clear" body={hidden ? `${hidden} item${hidden === 1 ? "" : "s"} snoozed.` : "Nothing needs you right now."} action={hidden ? <Button variant="outline" size="sm" onClick={clear}>Show snoozed</Button> : undefined} />
+            : (
+              <div className="overflow-hidden rounded-xl border border-border bg-card">
+                {rowsShown.map((i, n) => (
+                  <div key={i.id} className={cn("group flex items-center gap-3 border-b border-border pl-3.5 pr-1 last:border-0 hover:bg-white/[0.03] md:px-4", !showAll && n >= 5 && "max-md:hidden")}>
+                    <span className={cn("h-2 w-2 shrink-0 rounded-full", DOT[i.level])} />
+                    <Link href={i.href} className="min-w-0 flex-1 py-2 md:py-2.5">
+                      <div className="truncate text-sm font-medium text-white">{i.title}</div>
+                      <div className="truncate text-xs text-neutral-500">{i.kind} · {i.sub}</div>
+                    </Link>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild><button aria-label={`Snooze ${i.title}`} className="flex h-10 w-9 shrink-0 items-center justify-center rounded-md text-neutral-500 md:hidden"><MoreVertical size={16} /></button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => snooze(i.id, 1)}><Clock size={15} /> Snooze until tomorrow</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => snooze(i.id, 7)}><Check size={15} /> Hide for a week</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <div className="hidden shrink-0 items-center gap-0.5 md:flex md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100">
+                      <Tip label="Snooze until tomorrow"><button onClick={() => snooze(i.id, 1)} className="rounded-md p-2 text-neutral-500 hover:bg-accent hover:text-white" aria-label="Snooze"><Clock size={16} /></button></Tip>
+                      <Tip label="Hide for a week"><button onClick={() => snooze(i.id, 7)} className="rounded-md p-2 text-neutral-500 hover:bg-accent hover:text-white" aria-label="Hide for a week"><Check size={16} /></button></Tip>
+                    </div>
+                    <ChevronRight size={16} className="hidden shrink-0 text-neutral-600 md:block" />
+                  </div>
+                ))}
+                {showAll && items.length > 25 ? <div className="px-4 py-2.5 text-xs text-neutral-500">+ {items.length - 25} more</div> : null}
+                {items.length > 5 ? (
+                  <button onClick={() => setShowAll(!showAll)} className={cn("flex min-h-[42px] w-full items-center justify-center border-t border-border text-[13px] font-semibold text-neutral-300 hover:text-white", items.length <= 8 && "md:hidden")}>
+                    {showAll ? "Show fewer" : `Show all ${items.length}`}
+                  </button>
+                ) : null}
+              </div>
+            )}
+          {hidden && items.length ? <button onClick={clear} className="mt-2 text-xs text-neutral-500 hover:text-white">{hidden} snoozed · show</button> : null}
+        </section>
+
+        <aside className="min-w-0 space-y-4 lg:col-start-2 lg:row-start-3">
+          <Card className="px-3.5 py-3 md:p-4">
+            <div className="mb-1 flex items-center"><h2 className="text-[15px] font-semibold text-white">Next 7 days</h2>
+              <Link href="/schedule" className="ml-auto py-1 text-xs font-semibold text-neutral-400 hover:text-white">Calendar</Link></div>
             {!a ? <div className="space-y-2"><div className="skeleton h-10" /><div className="skeleton h-10" /></div>
-              : !days.length ? <p className="py-3 text-sm text-neutral-500">Nothing scheduled this week.</p>
-              : days.map((day) => (
-                <div key={day.date} className="grid grid-cols-[64px_1fr] gap-2 border-t border-white/[0.06] py-2.5 first:border-0">
+              : !week.length ? <p className="py-2 text-sm text-neutral-500">Nothing else scheduled this week.</p>
+              : week.map((day, n) => (
+                <div key={day.date} className={cn("grid grid-cols-[52px_1fr] gap-2 border-t border-white/[0.06] py-2 first-of-type:border-0", !weekOpen && n >= 2 && "max-md:hidden")}>
                   <div><div className={cn("text-[13px] font-semibold", day.date === t ? "text-white" : "text-neutral-300")}>{day.date === t ? "Today" : new Date(day.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })}</div>
                     <div className="text-xs text-neutral-500">{new Date(day.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div></div>
-                  <div className="min-w-0 space-y-1.5">
+                  <div className="min-w-0 space-y-1">
                     {day.evs.map((e) => (
                       <Link key={e.id} href={e.href} className="flex items-start gap-2 hover:opacity-80">
                         <span className={cn("mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full", KIND_DOT[e.kind])} />
@@ -169,32 +215,23 @@ export default function HomeScreen() {
                   </div>
                 </div>
               ))}
+            {week.length > 2 ? <button onClick={() => setWeekOpen(!weekOpen)} className="flex min-h-[40px] w-full items-center justify-center border-t border-white/[0.06] text-[13px] font-semibold text-neutral-300 md:hidden">{weekOpen ? "Show less" : `Show ${week.length - 2} more day${week.length === 3 ? "" : "s"}`}</button> : null}
           </Card>
 
-          <Card className="p-4">
-            <div className="mb-2 flex items-center"><h3 className="text-[15px] font-semibold text-white">Pipeline</h3><Link href="/" className="ml-auto text-xs font-semibold text-neutral-500 hover:text-white">All jobs</Link></div>
+          {/* phone: the Pipeline button at the bottom opens these same stages */}
+          <Card className="hidden p-4 md:block">
+            <div className="mb-2 flex items-center"><h2 className="text-[15px] font-semibold text-white">Pipeline</h2><Link href="/" className="ml-auto text-xs font-semibold text-neutral-400 hover:text-white">All jobs</Link></div>
             {PIPELINE.map((s) => {
               const n = a?.counts[s] ?? 0;
               const max = Math.max(1, ...PIPELINE.map((x) => a?.counts[x] ?? 0));
               return (
-                <Link key={s} href={`/?stage=${s}`} className="grid grid-cols-[92px_1fr_28px] items-center gap-2 py-1.5 text-[13px] hover:opacity-80">
-                  <span className="text-neutral-400">{STATUS_META[s].label}</span>
-                  <span className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]"><span className={cn("block h-full rounded-full", s === "complete" ? "bg-emerald-400" : "bg-white/80")} style={{ width: `${(n / max) * 100}%` }} /></span>
+                <Link key={s} href={`/?stage=${s}`} className="grid grid-cols-[104px_1fr_24px] items-center gap-2 py-1 text-[13px] hover:opacity-80">
+                  <span className="truncate text-neutral-400">{STATUS_META[s].label}</span>
+                  <span className="h-1 overflow-hidden rounded-full bg-white/[0.06]"><span className={cn("block h-full rounded-full", s === "complete" ? "bg-emerald-400" : "bg-brand/80")} style={{ width: `${(n / max) * 100}%` }} /></span>
                   <span className="text-right font-semibold tabular-nums text-white">{n}</span>
                 </Link>
               );
             })}
-          </Card>
-
-          <Card className="p-4">
-            <h3 className="mb-2 text-[15px] font-semibold text-white">Quick add</h3>
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" size="sm" onClick={() => openNew("receipt")}><Camera size={15} /> Receipt</Button>
-              <Button variant="outline" size="sm" onClick={() => openNew("lead")}><UserPlus size={15} /> Lead</Button>
-              <Button variant="outline" size="sm" onClick={() => openNew("task")}><ListChecks size={15} /> Task</Button>
-              <Button variant="outline" size="sm" onClick={() => openNew("job")}><Plus size={15} /> Job</Button>
-            </div>
-            <Link href="/today" className="mt-3 block text-xs font-semibold text-neutral-500 hover:text-white">Open the day sheet (game plan, follow-up emails)</Link>
           </Card>
         </aside>
       </div>
@@ -237,7 +274,7 @@ function TileList({ kind, a, onClose }: { kind: "owed" | "pipeline" | "booked" |
   }
   const total = rows.reduce((s, r) => s + r.amount, 0);
   return (
-    <Card className="-mt-3 mb-6 p-4">
+    <Card className="mt-2 px-3.5 py-3 md:mt-3 md:p-4">
       <div className="mb-2 flex items-center gap-2">
         <h3 className="text-[15px] font-semibold text-white">{title}</h3>
         <span className="text-sm tabular-nums text-neutral-400">{rows.length} · {money$(total)}</span>

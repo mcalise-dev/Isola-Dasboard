@@ -1,5 +1,6 @@
 "use client";
-// v52 — Home headline: what Mike is making per day vs. his target. Taps through to Money → My pay.
+// v52 — what Mike is making per day vs. his target. Taps through to Money → My pay.
+// v10 — first cell of Home's money strip instead of a card of its own; the full line is on My pay.
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -25,23 +26,19 @@ export default function PayHeadline() {
     return () => { live = false; };
   }, [sb]);
 
-  if (failed) return null;
-  if (!v) return <div className="skeleton mb-6 h-[92px]" />;
-  const over = v.perDay != null && v.perDay >= v.target;
-
+  const over = v?.perDay != null && v.perDay >= v.target;
   return (
-    <Link href="/money/pay" className={cn("mb-6 flex items-center gap-4 rounded-xl border bg-card px-4 py-3.5 transition-colors hover:border-white/30", over ? "border-emerald-500/40" : "border-amber-500/40")}>
-      <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium text-neutral-400">What you're making per day</div>
-        <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-          <span className={cn("text-3xl font-semibold tabular-nums tracking-tight", over ? "text-emerald-300" : "text-amber-300")}>{v.perDay == null ? "—" : f$(v.perDay)}</span>
-          <span className="text-sm text-neutral-400">/ day · target {f$(v.target)}</span>
-        </div>
-        <div className="mt-0.5 truncate text-xs text-neutral-500">
-          Company kept {f$(v.company)}{v.pct != null ? ` (${Math.round(v.pct * 100)}%)` : ""} over {v.days} days · after {f$(v.ohd)}/day overhead
-        </div>
-      </div>
-      <ChevronRight size={18} className="shrink-0 text-neutral-500" />
+    <Link href="/money/pay" title={v ? `Company kept ${f$(v.company)}${v.pct != null ? ` (${Math.round(v.pct * 100)}%)` : ""} over ${v.days} days, after ${f$(v.ohd)}/day overhead` : undefined}
+      className="col-span-2 flex items-center gap-3 bg-card px-3.5 py-2.5 hover:bg-accent lg:col-span-1 lg:block lg:px-4 lg:py-3">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-xs font-medium text-neutral-400 lg:text-[13px]">You make per day</span>
+        <span className="block truncate text-xs text-neutral-500 lg:hidden">{v ? `Target ${f$(v.target)}` : ""}</span>
+      </span>
+      <span className={cn("block text-xl font-semibold tabular-nums tracking-tight lg:mt-1 lg:text-2xl", !v || v.perDay == null ? "text-neutral-500" : over ? "text-emerald-300" : "text-amber-300")}>
+        {v?.perDay != null ? f$(v.perDay) : failed || v ? "—" : "…"}
+      </span>
+      <span className="hidden truncate text-xs text-neutral-500 lg:mt-0.5 lg:block">{v ? `Target ${f$(v.target)}` : "\u00a0"}</span>
+      <ChevronRight size={16} className="shrink-0 text-neutral-600 lg:hidden" />
     </Link>
   );
 }

@@ -17,11 +17,11 @@ export function Separator({ className }: { className?: string }) {
 // Page title row: breadcrumb, title, actions on the right.
 export function PageHeader({ title, sub, crumb, actions, className }: { title: React.ReactNode; sub?: React.ReactNode; crumb?: React.ReactNode; actions?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end", className)}>
-      <div className="min-w-0 sm:flex-1">
+    <div className={cn("mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end own:max-md:mb-3 own:max-md:flex-row own:max-md:flex-wrap own:max-md:items-center own:max-md:gap-2", className)}>
+      <div className="min-w-0 sm:flex-1 own:max-md:flex-[1_1_9rem]">
         {crumb ? <div className="mb-1 text-[13px] text-neutral-500">{crumb}</div> : null}
-        <h1 className="text-2xl font-semibold text-white leading-tight">{title}</h1>
-        {sub ? <p className="mt-1 text-sm text-neutral-400">{sub}</p> : null}
+        <h1 className="text-2xl font-semibold text-white leading-tight own:max-md:text-xl">{title}</h1>
+        {sub ? <p className="mt-1 text-sm text-neutral-400 own:max-md:mt-0 own:max-md:line-clamp-1 own:max-md:text-[13px]">{sub}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -31,8 +31,8 @@ export function PageHeader({ title, sub, crumb, actions, className }: { title: R
 // Section heading inside a page
 export function SectionTitle({ children, right, className }: { children: React.ReactNode; right?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("mb-2.5 flex items-center gap-2", className)}>
-      <h2 className="text-[17px] font-semibold text-white">{children}</h2>
+    <div className={cn("mb-2.5 flex items-center gap-2 own:max-md:mb-1.5", className)}>
+      <h2 className="text-[17px] font-semibold text-white own:max-md:text-[15px]">{children}</h2>
       {right ? <div className="ml-auto flex items-center gap-2">{right}</div> : null}
     </div>
   );
@@ -42,10 +42,10 @@ export function SectionTitle({ children, right, className }: { children: React.R
 export function Stat({ label, value, hint, tone, onClick, className }: { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "ok" | "warn" | "bad"; onClick?: () => void; className?: string }) {
   const Comp: any = onClick ? "button" : "div";
   return (
-    <Comp onClick={onClick} className={cn("rounded-xl border border-border bg-card px-4 py-3 text-left", onClick && "hover:border-white/20 transition-colors", className)}>
-      <div className="text-[13px] font-medium text-neutral-400">{label}</div>
-      <div className={cn("mt-1 text-2xl font-semibold tabular-nums tracking-tight text-white", tone === "ok" && "text-emerald-300", tone === "warn" && "text-amber-300", tone === "bad" && "text-red-300")}>{value}</div>
-      {hint ? <div className="mt-0.5 text-xs text-neutral-500">{hint}</div> : null}
+    <Comp onClick={onClick} className={cn("rounded-xl border border-border bg-card px-4 py-3 text-left own:max-md:min-w-0 own:max-md:px-3 own:max-md:py-2", onClick && "hover:border-white/20 transition-colors", className)}>
+      <div className="text-[13px] font-medium text-neutral-400 own:max-md:truncate own:max-md:text-xs">{label}</div>
+      <div className={cn("mt-1 text-2xl font-semibold tabular-nums tracking-tight text-white own:max-md:mt-0 own:max-md:truncate own:max-md:text-lg", tone === "ok" && "text-emerald-300", tone === "warn" && "text-amber-300", tone === "bad" && "text-red-300")}>{value}</div>
+      {hint ? <div className="mt-0.5 text-xs text-neutral-500 own:max-md:mt-0 own:max-md:truncate">{hint}</div> : null}
     </Comp>
   );
 }
@@ -53,7 +53,7 @@ export function Stat({ label, value, hint, tone, onClick, className }: { label: 
 // Empty state with the action to take
 export function Empty({ icon, title, body, action, className }: { icon?: React.ReactNode; title: string; body?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("rounded-xl border border-dashed border-white/10 px-6 py-10 text-center", className)}>
+    <div className={cn("rounded-xl border border-dashed border-white/10 px-6 py-10 text-center own:max-md:py-6", className)}>
       {icon ? <div className="mx-auto mb-2 flex justify-center text-neutral-500">{icon}</div> : null}
       <p className="text-base font-semibold text-white">{title}</p>
       {body ? <p className="mx-auto mt-1 max-w-sm text-sm text-neutral-400">{body}</p> : null}
@@ -91,7 +91,7 @@ export function Stepper({ steps, current, done, onPick, className }: { steps: { 
   const pct = steps.length > 1 ? Math.max(0, current) / (steps.length - 1) : 1;
   return (
     <div className={className}>
-      <div className={cn("rounded-xl border border-border bg-card px-3.5 py-3 md:hidden", open && "hidden")}>
+      <div className={cn("rounded-xl border border-border bg-card px-3.5 py-3 own:py-2 md:hidden", open && "hidden")}>
         <div className="flex items-center gap-3">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-white bg-neutral-950 ring-4 ring-white/15" />
           <div className="min-w-0 flex-1">

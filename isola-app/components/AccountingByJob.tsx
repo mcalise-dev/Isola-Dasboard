@@ -51,7 +51,7 @@ export default function AccountingByJob() {
   const crewTotal = (toCrew ?? []).reduce((a, r) => a + r.total, 0);
 
   return (
-    <div className="mb-6 grid gap-3 md:grid-cols-2">
+    <div className="mb-4 grid gap-3 md:mb-6 md:grid-cols-2">
       <Side title="Owed to me" total={meTotal} tone="ok" loading={toMe === null} empty="Nobody owes you on an active or finished job."
         rows={(toMe ?? []).map((r) => ({ key: r.job_id, href: `/jobs/${r.job_id}?tab=money`, name: r.job_name || r.customer, sub: r.job_name ? r.customer : r.status, amount: Number(r.balance_due) }))} />
       <Side title="I owe crew & subs" total={crewTotal} tone="warn" loading={toCrew === null} empty="You're square with everyone." more={{ href: "/payroll", label: "Pay them" }}
@@ -64,9 +64,10 @@ function Side({ title, total, tone, rows, loading, empty, more }: {
   title: string; total: number; tone: "ok" | "warn"; loading: boolean; empty: string;
   rows: { key: string; href: string; name: string; sub: string; amount: number }[]; more?: { href: string; label: string };
 }) {
+  const [all, setAll] = useState(false);
   return (
     <Card className="overflow-hidden">
-      <div className="flex items-baseline justify-between gap-3 border-b border-border px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3 border-b border-border px-3.5 py-2 md:px-4 md:py-3">
         <div className="text-sm font-semibold text-white">{title} <span className="font-normal text-neutral-500">· by job</span></div>
         <div className={cn("text-lg font-semibold tabular-nums", tone === "ok" ? "text-emerald-300" : "text-amber-300")}>{loading ? "…" : fmt$(total)}</div>
       </div>
@@ -74,13 +75,13 @@ function Side({ title, total, tone, rows, loading, empty, more }: {
         : rows.length === 0 ? <div className="px-4 py-3 text-sm text-neutral-500">{empty}</div>
         : (
           <div className="divide-y divide-border">
-            {rows.slice(0, 8).map((r) => (
-              <Link key={r.key} href={r.href} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-white/[0.03]">
+            {rows.slice(0, all ? rows.length : 8).map((r, n) => (
+              <Link key={r.key} href={r.href} className={cn("flex items-center justify-between gap-3 px-3.5 py-1.5 text-sm hover:bg-white/[0.03] md:px-4 md:py-2.5", !all && n >= 3 && "max-md:hidden")}>
                 <div className="min-w-0"><div className="truncate font-medium text-neutral-100">{r.name}</div>{r.sub ? <div className="truncate text-xs text-neutral-500">{r.sub}</div> : null}</div>
                 <div className="shrink-0 tabular-nums font-semibold text-white">{fmt$(r.amount)}</div>
               </Link>
             ))}
-            {rows.length > 8 ? <div className="px-4 py-2 text-xs text-neutral-500">+{rows.length - 8} more</div> : null}
+            {rows.length > 3 ? <button onClick={() => setAll(!all)} className={cn("min-h-[38px] w-full px-4 text-center text-[13px] font-semibold text-neutral-300 hover:text-white", rows.length <= 8 && "md:hidden")}>{all ? "Show fewer" : `Show all ${rows.length}`}</button> : null}
           </div>
         )}
       {more && rows.length ? (

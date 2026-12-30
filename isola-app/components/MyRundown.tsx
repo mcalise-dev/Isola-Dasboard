@@ -118,8 +118,8 @@ export default function MyRundown() {
       <SwipeRow key={i.id}
         right={{ label: i.done ? "Reopen" : "Done", icon: i.done ? <Undo2 size={16} /> : <Check size={16} />, tone: "success", onCommit: () => toggle(i) }}
         left={{ label: "Delete", icon: <Trash2 size={16} />, tone: "danger", onCommit: () => remove(i) }}>
-        <Card className="px-3 py-2.5">
-          <div className="flex min-h-[44px] items-center gap-3">
+        <Card className="px-2.5 py-1 md:px-3 md:py-2.5">
+          <div className="flex min-h-[44px] items-center gap-2.5 md:gap-3">
             <button onClick={() => toggle(i)} aria-label="Toggle done"
               className="-m-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-accent">
               <span className={cn("flex h-5 w-5 items-center justify-center rounded-md border", i.done ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300" : "border-neutral-600 text-transparent hover:text-neutral-500")}>
@@ -171,23 +171,23 @@ export default function MyRundown() {
     <div>
       {header}
 
-      <Card className="mb-5 space-y-2.5 p-3.5">
+      <Card className="mb-3 space-y-2 p-2 md:mb-5 md:space-y-2.5 md:p-3.5">
         <Input placeholder="What are you going to do?" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-[180px_180px_auto]">
+        <div className={cn("grid grid-cols-2 gap-2 md:grid-cols-[180px_180px_auto]", !title.trim() && "max-md:hidden")}>
           <Input type="date" aria-label="Day you plan to do it" value={date} onChange={(e) => setDate(e.target.value)} />
           <NativeSelect aria-label="Horizon" value={horizon} onChange={(e) => setHorizon(e.target.value as Horizon)}>
             {HORIZONS.map((h) => <option key={h.key} value={h.key}>{h.label}</option>)}
           </NativeSelect>
           <Button onClick={add} disabled={!title.trim()} className="col-span-2 md:col-span-1"><Plus size={16} /> Add</Button>
         </div>
-        <div className="flex gap-2 text-xs">
+        <div className={cn("flex gap-2 text-xs", !title.trim() && "max-md:hidden")}>
           <button className={cn("rounded-md border border-border px-2 py-1", date === today ? "text-white" : "text-neutral-400")} onClick={() => setDate(today)}>Today</button>
           <button className={cn("rounded-md border border-border px-2 py-1", date === tomorrow ? "text-white" : "text-neutral-400")} onClick={() => setDate(tomorrow)}>Tomorrow</button>
           <button className={cn("rounded-md border border-border px-2 py-1", !date ? "text-white" : "text-neutral-400")} onClick={() => setDate("")}>No day</button>
         </div>
       </Card>
 
-      <Segmented<View> className="mb-5" value={view} onChange={setView} options={[
+      <Segmented<View> className="mb-3 max-md:flex max-md:[&>button]:flex-1 max-md:[&>button]:justify-center max-md:[&>button]:px-1 md:mb-5 max-md:[&_svg]:hidden" value={view} onChange={setView} options={[
         { value: "today", label: `Today ${countFor("today")}`, icon: <Sun size={14} /> },
         { value: "tomorrow", label: `Tomorrow ${countFor("tomorrow")}` },
         { value: "week", label: `Week ${countFor("week")}`, icon: <CalendarDays size={14} /> },
@@ -195,7 +195,7 @@ export default function MyRundown() {
       ]} />
 
       {!items ? <ListSkeleton /> : (
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6">
           {HORIZONS.map((h) => {
             const list = shown.filter((i) => i.horizon === h.key);
             return (
@@ -204,7 +204,7 @@ export default function MyRundown() {
                   <span className={h.cls}>{h.label}</span>
                   <span className="ml-1.5 text-sm font-normal text-neutral-500">{list.length}</span>
                 </SectionTitle>
-                {list.length ? <div className="grid gap-2 md:grid-cols-2">{list.map(row)}</div>
+                {list.length ? <div className="grid gap-1.5 md:grid-cols-2 md:gap-2">{list.map(row)}</div>
                   : <p className="text-sm text-neutral-500">Nothing here.</p>}
               </section>
             );

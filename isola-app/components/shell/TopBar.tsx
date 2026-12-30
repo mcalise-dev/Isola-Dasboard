@@ -56,7 +56,7 @@ export default function TopBar() {
   };
   return (
     <header className="sticky top-0 z-40 border-b-2 border-brand bg-background/90 backdrop-blur-md pt-[env(safe-area-inset-top)]">
-      <div className="flex h-14 items-center gap-2 px-2 md:gap-3 md:px-4">
+      <div className="flex h-12 items-center gap-2 px-2 md:h-14 md:gap-3 md:px-4">
         <BackButton />
         <Link href="/home" className="flex shrink-0 items-center gap-2.5 md:w-[212px]">
           <Image src="/isola-badge.png" alt="Isola" width={32} height={32} className="rounded-full ring-1 ring-white/15" />
@@ -82,7 +82,7 @@ export default function TopBar() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <ThemeToggle />
+        <span className="hidden md:block"><ThemeToggle /></span>
         <Popover>
           <PopoverTrigger asChild>
             <button aria-label={`Alerts${n ? ` (${n})` : ""}`} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-300 hover:bg-accent hover:text-white">

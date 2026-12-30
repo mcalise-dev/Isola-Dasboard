@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { jobLabel } from "@/lib/format";
 import { ask } from "@/components/Dialogs";
+import { PencilLine } from "lucide-react";
 
 const money = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const t12 = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -17,7 +18,8 @@ function bigElapsed(from: string) {
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-export default function MyClock({ jobId, compact }: { jobId?: string; compact?: boolean }) {
+// slim (v10): one line on the owner's Home and job screens. The note and "discard" sit behind the note button.
+export default function MyClock({ jobId, compact, slim }: { jobId?: string; compact?: boolean; slim?: boolean }) {
   const supabase = useMemo(() => createClient(), []);
   const [me, setMe] = useState<any>(null);
   const [openPunch, setOpenPunch] = useState<any>(null);
@@ -29,6 +31,7 @@ export default function MyClock({ jobId, compact }: { jobId?: string; compact?: 
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [flash, setFlash] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
   const [rateVal, setRateVal] = useState("");
   const [, tick] = useState(0);
@@ -121,6 +124,7 @@ export default function MyClock({ jobId, compact }: { jobId?: string; compact?: 
     load();
   }
 
+  if (loading && slim) return <div className="skeleton h-11 rounded-xl" aria-busy="true" />;
   if (loading) return <div className="space-y-2" aria-busy="true"><div className="skeleton h-16" /><div className="skeleton h-16" /><div className="skeleton h-16" /></div>;
   if (!me) return <p className="text-sm text-neutral-400">No owner record set up.</p>;
 
@@ -132,6 +136,52 @@ export default function MyClock({ jobId, compact }: { jobId?: string; compact?: 
   const todayHrs = today
     .filter((p) => !jobId || p.job_id === jobId)
     .reduce((a, p) => a + hrsBetween(p.clock_in, p.clock_out), 0);
+
+  if (slim) {
+    const notMine = !running && !elsewhere && !!pick && !jobs.some((j) => j.id === pick);
+    const noteBtn = (
+      <button type="button" onClick={() => setNoteOpen(!noteOpen)} aria-expanded={noteOpen} aria-label={running ? "Note or discard" : "Add a note"}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] text-neutral-300 hover:border-white/25 hover:text-white">
+        <PencilLine size={17} />
+      </button>
+    );
+    return (
+      <div>
+        {flash ? <div className="mb-2 rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-xs text-neutral-200">{flash}</div> : null}
+        {elsewhere ? (
+          <p className="text-[13px] leading-snug text-neutral-300">
+            You&apos;re clocked in on{" "}
+            <a href={`/jobs/${openPunch.job_id}`} className="font-semibold text-white underline underline-offset-2">{punchJob ? jobLabel(punchJob) : "another job"}</a>{" "}
+            since {t12(openPunch.clock_in)}. Clock out there before clocking in here.
+          </p>
+        ) : notMine ? (
+          <p className="text-[13px] leading-snug text-amber-300/90">Mark this job In Progress to clock time on it.</p>
+        ) : (
+          <div className="flex items-center gap-2">
+            {running ? (
+              <div className="min-w-0 flex-1">
+                <div className="text-xl font-semibold leading-tight tabular-nums text-white">{bigElapsed(openPunch.clock_in)}</div>
+                <div className="truncate text-xs text-neutral-400">since {t12(openPunch.clock_in)}</div>
+              </div>
+            ) : null}
+            <button onClick={running ? clockOut : clockIn} disabled={busy || (!running && !pick)}
+              className={`h-11 rounded-xl px-5 text-[15px] font-semibold text-white disabled:opacity-40 ${running ? "bg-red-600" : "flex-1 bg-emerald-600"}`}>
+              {busy ? "…" : running ? "Clock out" : "Clock in"}
+            </button>
+            {noteBtn}
+          </div>
+        )}
+        {noteOpen && !elsewhere && !notMine ? (
+          <div className="mt-2 flex items-center gap-3">
+            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={running ? "What are you doing? (optional)" : "Note (optional)"}
+              className="h-10 min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 text-sm text-white placeholder:text-neutral-500 focus:border-neutral-500 focus:outline-none" />
+            {running ? <button onClick={scrap} className="shrink-0 text-xs text-neutral-400 underline">Discard punch</button> : null}
+          </div>
+        ) : null}
+        {todayHrs > 0.004 ? <p className="mt-1.5 text-xs text-neutral-500">{todayHrs.toFixed(2)} hrs on this job today</p> : null}
+      </div>
+    );
+  }
 
   return (
     <div className={`rounded-2xl border ${running ? "border-emerald-500/50 bg-emerald-500/[0.07]" : "border-white/[0.08] bg-neutral-900/60"} p-3.5`}>

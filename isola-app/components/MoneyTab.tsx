@@ -36,6 +36,7 @@ export default function MoneyTab() {
   const [loading, setLoading] = useState(true);
   const [linking, setLinking] = useState<Inv | null>(null);
   const [busy, setBusy] = useState("");
+  const [agingOpen, setAgingOpen] = useState(false); // phone only: starts folded
   const [showCollected, setShowCollected] = useState(false);
 
   const [err, setErr] = useState<string | null>(null);
@@ -164,12 +165,12 @@ export default function MoneyTab() {
     const late = i.days_overdue > 0;
     const daysUntil = Math.round((new Date(i.due + "T12:00:00").getTime() - Date.now()) / 86400000);
     return (
-      <Card key={i.ref ?? idx} className={cn("flex flex-col px-4 py-3", late && "border-red-500/30")}>
+      <Card key={i.ref ?? idx} className={cn("flex flex-col px-3.5 py-2.5 md:px-4 md:py-3", late && "border-red-500/30")}>
         <div className="flex items-start gap-3">
           <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", dot(i.days_overdue))} />
           <div className="min-w-0 flex-1">
             <div className="truncate font-semibold text-white">{j ? jobLabel(j) : i.customer}</div>
-            <div className="truncate text-sm text-neutral-400">{j ? i.customer : "no job linked yet"}</div>
+            <div className="truncate text-xs text-neutral-400 md:text-sm">{j ? i.customer : "no job linked yet"}</div>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
             <div className="font-semibold tabular-nums text-white">{money(i.amount)}</div>
@@ -184,7 +185,7 @@ export default function MoneyTab() {
           </span>
           <span className="col-span-2">Terms: {termsFor(j)}</span>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2 md:mt-auto md:pt-3">
+        <div className="mt-2 flex flex-wrap gap-2 md:mt-auto md:pt-3">
           {j ? (
             <>
               <Button variant="outline" size="sm" className="h-10 md:h-8" asChild><Link href={`/?job=${j.id}`}><FileText size={14} /> Open job file</Link></Button>
@@ -204,12 +205,12 @@ export default function MoneyTab() {
   const nothingOpen = !overdueList.length && !currentList.length && !billedAhead.length && !unbilled.length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 md:space-y-6">
       <div>
         {header}
         <AccountingByJob />
         <div className="grid grid-cols-3 gap-2">
-          <Stat label="Owed to you" value={snap ? fmt$(openAR) : "—"} hint={`${invoices.length} open`} />
+          <Stat label="Open invoices" value={snap ? fmt$(openAR) : "—"} hint={`${invoices.length} open`} />
           <Stat label="Overdue" value={snap ? fmt$(openOverdue) : "—"} tone={openOverdue > 0 ? "warn" : undefined} hint={`${overdueList.length} late`} />
           <Stat label="Collected" value={fmt$(collectedTotal)} tone={collectedTotal ? "ok" : undefined} hint={`${collected.length} jobs`} />
         </div>
@@ -219,11 +220,13 @@ export default function MoneyTab() {
 
       {snap ? (
         <Card>
-          <CardHeader className="items-baseline">
+          <CardHeader className={cn("relative items-baseline", !agingOpen && "max-md:pb-3 max-md:pt-3")}>
+            <button onClick={() => setAgingOpen(!agingOpen)} aria-expanded={agingOpen} aria-label="Show aging" className="absolute inset-0 md:hidden" />
             <CardTitle>Aging</CardTitle>
             <span className="ml-auto text-xs text-neutral-500">QuickBooks · as of {fmtDate(snap.as_of)}</span>
+            <ChevronDown size={15} className={cn("shrink-0 self-center text-neutral-500 transition-transform md:hidden", agingOpen && "rotate-180")} />
           </CardHeader>
-          <CardContent>
+          <CardContent className={cn(!agingOpen && "max-md:hidden")}>
             <div className="flex h-2.5 overflow-hidden rounded-full bg-white/[0.08]">
               {buckets.current > 0 ? <div className="bg-emerald-400" style={{ width: (buckets.current / (openAR || 1)) * 100 + "%" }} /> : null}
               {buckets.d1_30 > 0 ? <div className="bg-amber-400" style={{ width: (buckets.d1_30 / (openAR || 1)) * 100 + "%" }} /> : null}

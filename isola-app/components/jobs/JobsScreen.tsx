@@ -15,7 +15,7 @@ import { editJob } from "@/components/job/JobForm";
 import { nextStep } from "@/components/job/JobRecord";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { Input, NativeSelect } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/tabs";
 import { PageHeader, Empty, KV, Progress, Kbd } from "@/components/ui/bits";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -37,6 +37,8 @@ const VIEWS = [
   { key: "all", label: "All" },
 ] as const;
 type ViewKey = (typeof VIEWS)[number]["key"];
+// shown as words on desktop; the rest sit under "More views"
+const TOP_VIEWS: ViewKey[] = ["active", "selling", "doing", "attention", "toinvoice"];
 const BAR: Record<string, string> = { lead: "bg-neutral-600", quote: "bg-amber-400", awaiting: "bg-neutral-400", future: "bg-sky-400", booked: "bg-neutral-200", progress: "bg-brand", complete: "bg-emerald-400", lost: "bg-red-400/60" };
 
 const price = (j: any) => Number(j.price_amount) || parsePrice(j.price);
@@ -172,7 +174,7 @@ export default function JobsScreen() {
     {
       id: "job", header: "Job", accessorFn: (j) => (j.job_name || j.customer || "").toLowerCase(),
       cell: ({ row: { original: j } }) => (
-        <div className="min-w-[220px]">
+        <div className="min-w-[200px] max-w-[360px]">
           <div className="flex items-center gap-1.5 font-medium text-white">{j.priority ? <Star size={13} className="shrink-0 fill-amber-300 text-amber-300" /> : null}<span className="truncate">{j.job_name || j.customer}</span></div>
           <div className="truncate text-xs text-neutral-500">{[j.job_name ? j.customer : null, j.location, j.job].filter(Boolean).join(" · ")}</div>
         </div>
@@ -204,7 +206,7 @@ export default function JobsScreen() {
         const nx = ctx.next[j.id];
         if (!nx || j.status === "lost") return <span className="text-neutral-600">—</span>;
         const late = nx.due_date && nx.due_date < today;
-        return <div className="max-w-[260px] truncate text-[13px]"><span className={late ? "text-red-400" : "text-neutral-300"}>{nx.title}</span>{nx.due_date ? <span className={cn("ml-1.5 text-xs", late ? "text-red-400" : "text-neutral-500")}>{late ? "late · " : ""}{fmtDate(nx.due_date).replace(/^\w+, /, "")}</span> : null}</div>;
+        return <div className="max-w-[220px] truncate text-[13px]"><span className={late ? "text-red-400" : "text-neutral-300"}>{nx.title}</span>{nx.due_date ? <span className={cn("ml-1.5 text-xs", late ? "text-red-400" : "text-neutral-500")}>{late ? "late · " : ""}{fmtDate(nx.due_date).replace(/^\w+, /, "")}</span> : null}</div>;
       },
     },
     {
@@ -215,7 +217,7 @@ export default function JobsScreen() {
       id: "del", header: "", enableSorting: false,
       cell: ({ row: { original: j } }) => (
         <button aria-label="Delete job" title="Delete job" onClick={(e) => { e.stopPropagation(); remove(j); }}
-          className="rounded-md p-1.5 text-neutral-600 hover:bg-red-500/10 hover:text-red-300"><Trash2 size={15} /></button>
+          className="rounded-md p-1.5 text-neutral-600 hover:bg-red-500/10 hover:text-red-300 lg:opacity-0 lg:focus:opacity-100 lg:group-hover:opacity-100"><Trash2 size={15} /></button>
       ),
     },
   ], [ctx, today, jobs]);
@@ -252,51 +254,67 @@ export default function JobsScreen() {
           <Button onClick={() => editJob()}><Plus size={16} /> New lead</Button>
         </>} />
 
-      {/* stage strip */}
-      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 no-scrollbar md:mx-0 md:grid md:grid-cols-7 md:px-0">
-        {PIPELINE.map((s) => {
-          const sub = s === "lead" ? (jobs ?? []).filter((j) => j.status === "lead" && daysSince(String(j.created_at ?? "").slice(0, 10)) > 7).length
-            : s === "quote" ? (jobs ?? []).filter((j) => j.status === "quote" && !ctx.walked.has(j.id)).length
-            : s === "awaiting" ? (jobs ?? []).filter((j) => j.status === "awaiting" && j.quoted_date && daysSince(j.quoted_date) > 14).length
-            : s === "booked" ? (jobs ?? []).filter((j) => j.status === "booked" && !j.start_date && !ctx.scheduled.has(j.id)).length
-            : s === "complete" ? (jobs ?? []).filter((j) => j.status === "complete" && !j.paid_date).length : 0;
-          const subLabel = s === "lead" ? "to chase" : s === "quote" ? "to walk" : s === "awaiting" ? "stale" : s === "booked" ? "no date" : s === "complete" ? "unpaid" : "";
-          const sum = (jobs ?? []).filter((j) => j.status === s).reduce((a, j) => a + revenueOf(j), 0);
-          return (
-            <button key={s} onClick={() => setStage(stage === s ? null : s)} aria-pressed={stage === s}
-              className={cn("min-w-[118px] shrink-0 rounded-xl border px-3 py-2.5 text-left transition-colors md:min-w-0", stage === s ? "border-white bg-white/[0.08]" : "border-border bg-card hover:border-white/25")}>
-              <div className="flex items-center gap-1.5"><span className={cn("h-1.5 w-1.5 rounded-full", BAR[s])} /><span className="truncate text-xs font-semibold text-neutral-400">{STATUS_META[s].label}</span></div>
-              <div className="mt-1 flex items-baseline gap-2"><span className="text-xl font-semibold tabular-nums text-white">{counts[s] ?? 0}</span><span className="hidden truncate text-xs tabular-nums text-neutral-500 sm:inline">{sum ? `$${Math.round(sum / 1000)}k` : ""}</span></div>
-              <div className={cn("truncate text-xs", sub ? (s === "complete" ? "text-red-300" : "text-amber-300") : "text-transparent")}>{sub ? `${sub} ${subLabel}` : "·"}</div>
-            </button>
-          );
-        })}
+      {/* stage strip: one band. Phone scrolls sideways, one line per stage; desktop shows all seven. */}
+      <div className="-mx-4 mb-3 overflow-x-auto px-4 no-scrollbar md:mx-0 md:mb-4 md:px-0">
+        <div className="flex w-max gap-px overflow-hidden rounded-xl border border-border bg-border md:grid md:w-auto md:grid-cols-7">
+          {PIPELINE.map((s) => {
+            const sub = s === "lead" ? (jobs ?? []).filter((j) => j.status === "lead" && daysSince(String(j.created_at ?? "").slice(0, 10)) > 7).length
+              : s === "quote" ? (jobs ?? []).filter((j) => j.status === "quote" && !ctx.walked.has(j.id)).length
+              : s === "awaiting" ? (jobs ?? []).filter((j) => j.status === "awaiting" && j.quoted_date && daysSince(j.quoted_date) > 14).length
+              : s === "booked" ? (jobs ?? []).filter((j) => j.status === "booked" && !j.start_date && !ctx.scheduled.has(j.id)).length
+              : s === "complete" ? (jobs ?? []).filter((j) => j.status === "complete" && !j.paid_date).length : 0;
+            const subLabel = s === "lead" ? "to chase" : s === "quote" ? "to walk" : s === "awaiting" ? "stale" : s === "booked" ? "no date" : s === "complete" ? "unpaid" : "";
+            const sum = (jobs ?? []).filter((j) => j.status === s).reduce((a, j) => a + revenueOf(j), 0);
+            return (
+              <button key={s} onClick={() => setStage(stage === s ? null : s)} aria-pressed={stage === s}
+                className={cn("shrink-0 px-3 py-2 text-left transition-colors md:min-w-0 md:px-3.5 md:py-2.5", stage === s ? "bg-accent shadow-[inset_0_-2px_0_var(--color-brand)]" : "bg-card hover:bg-accent")}>
+                <div className="truncate text-xs font-medium text-neutral-400">{STATUS_META[s].label}</div>
+                <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                  <span className="text-lg font-semibold tabular-nums text-white md:text-xl">{counts[s] ?? 0}</span>
+                  {sub ? <span className={cn("truncate text-xs", s === "complete" ? "text-red-300" : "text-amber-300")}>{sub} {subLabel}</span>
+                    : sum ? <span className="truncate text-xs tabular-nums text-neutral-500">${Math.round(sum / 1000)}k</span> : null}
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {stage ? (
-        <div className="mb-3 flex items-center gap-2 text-sm text-neutral-300">
+        <div className="mb-3 hidden items-center gap-2 text-sm text-neutral-300 lg:flex">
           Showing <span className="font-semibold text-white">{STATUS_META[stage].label}</span> only
           <button onClick={() => setStage(null)} className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs font-semibold text-neutral-300 hover:text-white">Show all</button>
         </div>
       ) : null}
       {stage === "future" ? <p className="-mt-1 mb-3 rounded-lg border border-sky-500/25 bg-sky-500/[0.06] px-3 py-2 text-xs text-sky-200">{FUTURE_HINT}</p> : null}
-      {/* saved views + search */}
-      <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-center">
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 no-scrollbar md:mx-0 md:flex-1 md:flex-wrap md:px-0">
-          {VIEWS.map((v) => {
+      {/* saved views + search, on one line */}
+      <div className="mb-3 flex items-center gap-2">
+        <div className="hidden min-w-0 flex-1 items-center gap-1 lg:flex">
+          {VIEWS.filter((v) => TOP_VIEWS.includes(v.key)).map((v) => {
             const n = jobs ? viewCount(v.key) : 0;
             const on = !stage && view === v.key;
             return (
-              <button key={v.key} onClick={() => { setStage(null); setView(v.key); }}
-                className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold", on ? "border-brand bg-brand text-neutral-950" : "border-white/10 text-neutral-400 hover:border-white/25 hover:text-white")}>
-                {v.label}<span className={cn("tabular-nums", on ? "text-neutral-500" : v.key === "attention" && n ? "text-amber-300" : "text-neutral-600")}>{n}</span>
+              <button key={v.key} onClick={() => { setStage(null); setView(v.key); }} aria-pressed={on}
+                className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold", on ? "bg-white/[0.1] text-white" : "text-neutral-400 hover:text-white")}>
+                {v.label}<span className={cn("tabular-nums", v.key === "attention" && n ? "text-amber-300" : "text-neutral-500")}>{n}</span>
               </button>
             );
           })}
         </div>
-        <div className="relative md:w-72">
+        {/* phone: every view in one list. Desktop: the ones used less often. */}
+        <NativeSelect aria-label="Which jobs to show" value={!stage && !TOP_VIEWS.includes(view) ? view : ""} onChange={(e) => { if (e.target.value) { setStage(null); setView(e.target.value as ViewKey); } }}
+          className={cn("hidden h-9 w-auto shrink-0 text-[13px] lg:block", (stage || TOP_VIEWS.includes(view)) && "text-neutral-400")}>
+          <option value="">More views</option>
+          {VIEWS.filter((v) => !TOP_VIEWS.includes(v.key)).map((v) => <option key={v.key} value={v.key}>{v.label} ({jobs ? viewCount(v.key) : 0})</option>)}
+        </NativeSelect>
+        <NativeSelect aria-label="Which jobs to show" value={stage ? "" : view} onChange={(e) => { if (e.target.value) { setStage(null); setView(e.target.value as ViewKey); } }}
+          className="w-[46%] shrink-0 md:w-56 lg:hidden">
+          {stage ? <option value="">{STATUS_META[stage].label} only</option> : null}
+          {VIEWS.map((v) => <option key={v.key} value={v.key}>{v.label} ({jobs ? viewCount(v.key) : 0})</option>)}
+        </NativeSelect>
+        <div className="relative min-w-0 flex-1 lg:w-60 lg:flex-none">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter jobs…" className="h-9 pl-9" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a job…" className="pl-9 lg:h-9" />
         </div>
       </div>
 
@@ -309,33 +327,30 @@ export default function JobsScreen() {
       ) : mode === "board" && !isPhone ? (
         <Board jobs={shown} ctx={ctx} onOpen={open} onMove={move} showDone={stage === "complete" || (!stage && (view === "all" || view === "complete" || view === "active"))} />
       ) : isPhone ? (
-        <div className="space-y-2">
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
           {table.getRowModel().rows.map(({ original: j }) => {
             const tag = stageTag(j, { walked: ctx.walked.has(j.id), drafting: ctx.drafting.has(j.id), scheduled: ctx.scheduled.has(j.id) });
             const nx = ctx.next[j.id];
             const late = nx?.due_date && nx.due_date < today;
             return (
-              <Link key={j.id} href={`/jobs/${j.id}`} className="relative block overflow-hidden rounded-xl border border-border bg-card py-3 pl-4 pr-3 active:bg-white/[0.04]">
-                <span className={cn("absolute inset-y-0 left-0 w-1", BAR[j.status])} />
-                <div className="flex items-start gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-semibold text-white">{j.priority ? <Star size={13} className="mr-1 inline fill-amber-300 text-amber-300" /> : null}{j.job_name || j.customer}</div>
-                    <div className="truncate text-sm text-neutral-400">{[j.job_name ? j.customer : j.location, j.job].filter(Boolean).join(" · ") || "—"}</div>
-                    {nx && j.status !== "lost" ? <div className={cn("mt-1 truncate text-xs", late ? "text-red-400" : "text-neutral-300")}>→ {nx.title}</div> : null}
-                  </div>
-                  <div className="shrink-0 text-right">
-                    {j.price ? <div className="text-[15px] font-semibold tabular-nums text-white">{fmtPrice(j.price)}</div> : null}
-                    {tag ? <div className={cn("mt-0.5 text-xs font-semibold", tag.cls)}>{tag.text}</div> : <div className="mt-0.5 text-xs text-neutral-500">{STATUS_META[j.status]?.label}</div>}
-                  </div>
-                  <button aria-label="Delete job" onClick={(e) => { e.preventDefault(); e.stopPropagation(); remove(j); }}
-                    className="-mr-1 shrink-0 self-center rounded-md p-2 text-neutral-600 active:bg-red-500/10 active:text-red-300"><Trash2 size={16} /></button>
-                </div>
+              // delete lives in the job's own menu on a phone, so a thumb can't hit it while scrolling
+              <Link key={j.id} href={`/jobs/${j.id}`} className="relative flex items-start gap-3 border-b border-border py-2 pl-4 pr-3 last:border-0 active:bg-white/[0.04]">
+                <span className={cn("absolute inset-y-0 left-0 w-[3px]", BAR[j.status])} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold text-white">{j.priority ? <Star size={13} className="mr-1 inline fill-amber-300 text-amber-300" /> : null}{j.job_name || j.customer}</span>
+                  <span className="block truncate text-xs text-neutral-500">{[j.job_name ? j.customer : j.location, j.job].filter(Boolean).join(" · ") || "—"}</span>
+                  {late && j.status !== "lost" ? <span className="block truncate text-xs text-red-400">Late: {nx.title}</span> : null}
+                </span>
+                <span className="shrink-0 text-right">
+                  {j.price ? <span className="block text-[15px] font-semibold tabular-nums text-white">{fmtPrice(j.price)}</span> : null}
+                  <span className={cn("block text-xs", tag ? `font-semibold ${tag.cls}` : "text-neutral-500")}>{tag ? tag.text : STATUS_META[j.status]?.label}</span>
+                </span>
               </Link>
             );
           })}
         </div>
       ) : (
-        <TableWrap className="max-h-[calc(100vh-330px)]">
+        <TableWrap className="max-h-[calc(100vh-290px)]">
           <Table>
             <THead>
               {table.getHeaderGroups().map((hg) => (
@@ -353,7 +368,7 @@ export default function JobsScreen() {
             </THead>
             <TBody>
               {table.getRowModel().rows.map((r) => (
-                <TR key={r.id} data-state={peek?.id === r.original.id ? "selected" : undefined} onClick={() => open(r.original)} className="cursor-pointer hover:bg-white/[0.03]">
+                <TR key={r.id} data-state={peek?.id === r.original.id ? "selected" : undefined} onClick={() => open(r.original)} className="group cursor-pointer hover:bg-white/[0.03]">
                   {r.getVisibleCells().map((c) => <TD key={c.id}>{flexRender(c.column.columnDef.cell, c.getContext())}</TD>)}
                 </TR>
               ))}

@@ -8,7 +8,7 @@ import { STATUS_META, stageTag, fmtPrice, parsePrice, revenueOf } from "@/lib/fo
 import { editJob } from "@/components/job/JobForm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PageHeader, Empty, Progress, Stat } from "@/components/ui/bits";
+import { PageHeader, Empty, Progress } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
 import { Plus, Search, Briefcase, Star, ChevronRight } from "lucide-react";
 
@@ -54,15 +54,8 @@ export default function ProjectsScreen() {
       <PageHeader title="Projects" sub={jobs ? `${jobs.length} active${backlog ? ` · $${Math.round(backlog).toLocaleString()} on the books` : ""}` : "Loading…"}
         actions={<Button onClick={newProject}><Plus size={16} /> New project</Button>} />
 
-      {jobs && jobs.length ? (
-        <div className="mb-4 grid grid-cols-2 gap-2">
-          <Stat label="In progress" value={(jobs ?? []).filter((j) => j.status === "progress").length} />
-          <Stat label="Booked, up next" value={(jobs ?? []).filter((j) => j.status === "booked").length} />
-        </div>
-      ) : null}
-
       {jobs && jobs.length > 4 ? (
-        <div className="relative mb-4 md:w-72">
+        <div className="relative mb-3 md:mb-4 md:w-72">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a project…" className="h-9 pl-9" />
         </div>
@@ -75,9 +68,9 @@ export default function ProjectsScreen() {
           body="A job lands here once it's booked. Start one from scratch, or mark a sent proposal Booked on the Pipeline."
           action={<Button onClick={newProject}><Plus size={16} /> New project</Button>} />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6">
           <Group title="In progress" jobs={going} spent={spent} scheduled={scheduled} />
-          <Group title="Booked — up next" jobs={next} spent={spent} scheduled={scheduled} />
+          <Group title="Booked, up next" jobs={next} spent={spent} scheduled={scheduled} />
           {!going.length && !next.length ? <p className="text-sm text-neutral-500">No projects match “{q}”.</p> : null}
         </div>
       )}
@@ -89,18 +82,18 @@ function Group({ title, jobs, spent, scheduled }: { title: string; jobs: any[]; 
   if (!jobs.length) return null;
   return (
     <section>
-      <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-neutral-500">{title} <span className="text-neutral-600">{jobs.length}</span></h2>
-      <div className="grid gap-2 md:grid-cols-2">
+      <h2 className="mb-1.5 text-[15px] font-semibold text-white">{title} <span className="ml-0.5 text-sm font-normal text-neutral-500">{jobs.length}</span></h2>
+      <div className="overflow-hidden rounded-xl border border-border bg-card md:grid md:grid-cols-2 md:gap-2 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent">
         {jobs.map((j) => {
           const p = price(j), s = spent[j.id] ?? 0;
           const pct = p ? Math.round((s / p) * 100) : 0;
           const tag = stageTag(j, { scheduled: scheduled.has(j.id) });
           return (
-            <Link key={j.id} href={`/jobs/${j.id}`} className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 hover:border-white/25 active:bg-white/[0.04]">
+            <Link key={j.id} href={`/jobs/${j.id}`} className="flex items-center gap-3 border-b border-border px-3.5 py-2.5 last:border-b-0 md:rounded-xl md:border md:bg-card md:px-4 md:py-3 md:last:border-b hover:border-white/25 active:bg-white/[0.04]">
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold text-white">{j.priority ? <Star size={13} className="mr-1 inline fill-amber-300 text-amber-300" /> : null}{j.job_name || j.customer}</div>
                 <div className="truncate text-xs text-neutral-500">{[j.job_name ? j.customer : null, j.location].filter(Boolean).join(" · ") || STATUS_META[j.status]?.label}</div>
-                <div className="mt-1 flex items-center gap-2 text-xs">
+                <div className="mt-0.5 flex items-center gap-1.5 text-xs">
                   {tag ? <span className={cn("font-semibold", tag.cls)}>{tag.text}</span> : null}
                   {s ? <span className="tabular-nums text-neutral-500">· ${Math.round(s).toLocaleString()} spent{p ? ` (${pct}%)` : ""}</span> : null}
                 </div>

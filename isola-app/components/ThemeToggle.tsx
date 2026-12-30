@@ -12,7 +12,8 @@ const LABEL: Record<ThemeMode, string> = {
 };
 
 // Top-bar button: Auto -> Light -> Dark. Auto re-checks the clock every few minutes.
-export default function ThemeToggle() {
+// row = the full-width line in the phone Menu (the phone top bar has no theme button)
+export default function ThemeToggle({ row = false }: { row?: boolean }) {
   const [mode, setMode] = useState<ThemeMode>("auto");
   useEffect(() => {
     const m = readMode(); setMode(m); applyTheme(m);
@@ -25,6 +26,11 @@ export default function ThemeToggle() {
     const n = NEXT[mode]; setMode(n); saveMode(n); applyTheme(n); showToast(LABEL[n]);
   }
   const Icon = mode === "light" ? Sun : mode === "dark" ? Moon : SunMoon;
+  if (row) return (
+    <button type="button" onClick={cycle} className="flex min-h-[44px] flex-1 items-center gap-2.5 rounded-lg px-2.5 text-sm text-neutral-300 hover:bg-white/[0.04]">
+      <Icon size={16} /> {mode === "auto" ? "Theme: auto" : mode === "light" ? "Theme: light" : "Theme: dark"}
+    </button>
+  );
   return (
     <button type="button" onClick={cycle} aria-label={`Theme: ${LABEL[mode]}. Tap to change.`} title={LABEL[mode]}
       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-300 hover:bg-white/[0.06] hover:text-white">
