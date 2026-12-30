@@ -36,6 +36,9 @@ export const sampleFetch: typeof fetch = async (input, init) => {
   const method = (init?.method ?? (isReq ? (input as Request).method : "GET")).toUpperCase();
   const h = new Headers(init?.headers ?? (isReq ? (input as Request).headers : undefined));
   const path = url.pathname;
+  // ?off=1 acts like no signal, ?off=0 brings it back
+  const off = new URLSearchParams(location.search).get("off"); if (off) sessionStorage.setItem("sample.off", off);
+  if (sessionStorage.getItem("sample.off") === "1") throw new TypeError("Failed to fetch");
   if (path.includes("/auth/v1/")) return reply({ message: "Sample preview" }, 401);
   if (path.endsWith("/functions/v1/crew-accounts")) {
     // same checks as the real function, on made-up people; a password is checked for length and then forgotten
