@@ -1,0 +1,77 @@
+// THM snow log: the rules, kept free of React so they can be tested on their own.
+export type Site = { id: string; route: string; seq: number; address: string; note?: string | null; is_shop: boolean; active: boolean; lat?: number | null; lng?: number | null };
+export type Kind = "salt_lot" | "salt_walk" | "clear_lot" | "clear_walk" | "fill_sander" | "load_bags";
+export type Log = { id: string; kind: Kind; site_id: string | null; shift_id: string | null; storm_id: string | null; driver: string; amount: "full" | "half" | null; note?: string | null; at: string };
+export type Shift = { id: string; driver: string; truck: string | null; started_at: string; ended_at: string | null; paused_at: string | null; paused_ms: number };
+export type Storm = { id: string; started_at: string; ended_at: string | null };
+export type Work = "salt" | "clear";
+
+export const KIND_LABEL: Record<Kind, string> = {
+  salt_lot: "Parking lot(s) salted", salt_walk: "Walkways salted",
+  clear_lot: "Parking lot(s) cleared", clear_walk: "Walkways cleared",
+  fill_sander: "Sander filled", load_bags: "Bags loaded",
+};
+export const lotOf = (w: Work): Kind => (w === "salt" ? "salt_lot" : "clear_lot");
+export const walkOf = (w: Work): Kind => (w === "salt" ? "salt_walk" : "clear_walk");
+export const isWork = (k: Kind, w: Work) => k === lotOf(w) || k === walkOf(w);
+
+export const hhmm = (iso: string) => { const d = new Date(iso); return String(d.getHours()).padStart(2, "0") + String(d.getMinutes()).padStart(2, "0"); };
+export const mmdd = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
+export const street = (a: string) => a.replace(/,?\s*(East Providence|North Providence|North Kingstown|East Greenwich|Providence|Woonsocket|Cumberland|Lincoln|Smithfield|Johnston|Pawtucket|Cranston|Warwick)?,?\s*RI$/i, "");
+
+export function shiftMs(s: Shift, now: number) {
+  const end = s.ended_at ? +new Date(s.ended_at) : now;
+  const paused = Number(s.paused_ms || 0) + (s.paused_at && !s.ended_at ? now - +new Date(s.paused_at) : 0);
+  return Math.max(0, end - +new Date(s.started_at) - paused);
+}
+export const dur = (ms: number) => `${Math.floor(ms / 3600000)}h ${String(Math.floor((ms % 3600000) / 60000)).padStart(2, "0")}m`;
+
+export type Check = { at: string; lot: boolean; walk: boolean };
+/** Which properties earn a check mark right now: logged inside the last `hours`. */
+export function checks(logs: Log[], work: Work, hours: number, now: number): Map<string, Check> {
+  const out = new Map<string, Check>();
+  const since = now - hours * 3600000;
+  for (const l of logs) {
+    if (!l.site_id || !isWork(l.kind, work)) continue;
+    const t = +new Date(l.at);
+    if (t <= since) continue;
+    const c = out.get(l.site_id) ?? { at: l.at, lot: false, walk: false };
+    if (t > +new Date(c.at)) c.at = l.at;
+    if (l.kind === lotOf(work)) c.lot = true; else c.walk = true;
+    out.set(l.site_id, c);
+  }
+  return out;
+}
+export function optionText(s: Site, c?: Check) {
+  if (!c) return s.address;
+  const part = c.lot && c.walk ? "" : c.lot ? " Lot" : " Walks";
+  return `✅ ${hhmm(c.at)}${part} · ${s.address}`;
+}
+
+const bySeq = (a: Site, b: Site) => a.seq - b.seq;
+export const stops = (sites: Site[]) => sites.filter((s) => s.active && !s.is_shop).sort(bySeq);
+
+/** The next unchecked stop: the rest of this route, back to its start, then the following routes. */
+export function nextUp(sites: Site[], done: Map<string, unknown>, lastId: string | null): Site | null {
+  const all = stops(sites);
+  const i = all.findIndex((s) => s.id === lastId);
+  const order = i < 0 ? all : [...all.slice(i + 1), ...all.slice(0, i)];
+  const open = order.filter((s) => !done.has(s.id));
+  const route = i < 0 ? null : all[i].route;
+  return open.find((s) => s.route === route) ?? open[0] ?? null;
+}
+
+export function metres(aLat: number, aLng: number, bLat: number, bLng: number) {
+  const r = Math.PI / 180, x = (bLng - aLng) * r * Math.cos(((aLat + bLat) / 2) * r), y = (bLat - aLat) * r;
+  return Math.sqrt(x * x + y * y) * 6371000;
+}
+/** Closest unchecked stop within 200 m of the phone. */
+export function nearest(sites: Site[], done: Map<string, unknown>, lat: number, lng: number): Site | null {
+  let best: Site | null = null, bd = 200;
+  for (const s of stops(sites)) {
+    if (s.lat == null || s.lng == null) continue;
+    const d = metres(lat, lng, s.lat, s.lng);
+    if (d < bd) { best = s; bd = d; }
+  }
+  return best && !done.has(best.id) ? best : null;
+}

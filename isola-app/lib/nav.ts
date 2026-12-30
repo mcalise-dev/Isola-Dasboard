@@ -92,6 +92,11 @@ export const GROUPS: NavGroup[] = [
     ],
   },
   {
+    // 12/30/26: THM's driver log. Hosted here, separate from Isola: own screen, own snowlog_* tables.
+    key: "thm", label: "THM Corp", icon: Snowflake, home: "/thm-snow",
+    items: [{ key: "thmsnow", href: "/thm-snow", label: "THM Snow", icon: Snowflake }],
+  },
+  {
     key: "grow", label: "Marketing", icon: Megaphone, home: "/marketing", collapsed: true,
     items: [
       { key: "marketing", href: "/marketing", label: "Marketing", icon: Megaphone, tabs: [
