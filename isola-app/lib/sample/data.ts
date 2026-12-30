@@ -62,7 +62,7 @@ const ent = (d: number, j: number | null, x: any) => ({ id: newId(), entry_date:
 export const db: Record<string, any[]> = {
   jobs, job_costs, customers: cust,
   workers: [{ id: newId(), name: "Mike", is_owner: true, is_thm: false, active: true, rate: 85, rate_type: "hourly" }, { id: newId(), name: "Alex", is_owner: false, is_thm: false, active: true, rate: 45, rate_type: "hourly" }, { id: newId(), name: "Robin", is_owner: false, is_thm: false, active: true, rate: 40, rate_type: "hourly" }],
-  job_financials: jobs.map((j) => { const co = j.id === jid(1) ? 650 : 0; const paid = j.paid_date ? Number(j.price_amount) : j.id === jid(1) ? 4900 : 0; const total = (Number(j.price_amount) || 0) + co;
+  job_financials: jobs.map((j) => { const co = j.id === jid(1) ? 650 : 0; const paid = j.id === jid(18) ? 7334 : j.paid_date ? Number(j.price_amount) : j.id === jid(1) ? 4900 : 0; const total = (Number(j.price_amount) || 0) + co;
     return { job_id: j.id, job_name: j.job_name, customer: j.customer, status: j.status, completed_date: j.completed_date, contract_base: j.price_amount, contract_total: total, paid_to_date: paid, balance_due: total - paid, partner: null, spent: spentOn(j.id) }; }),
   schedule_entries: [
     ent(0, 1, { item_type: "pour", company: "Sample Ready Mix", qty: "6 yd, 4000 psi", start_time: "09:00:00", status: "confirmed" }),
@@ -77,7 +77,7 @@ export const db: Record<string, any[]> = {
     .map(([title, j, d, priority]: any) => ({ id: newId(), title, job_id: j ? jid(j) : null, due_date: day(d), priority, done: false, timeframe: null, auto_key: null, completed_at: null, created_at: ts(-4) }))
     .concat([["Clean out the trailer", "Short term"], ["Price new stair forms", "Long term"], ["Photograph finished jobs", "Ongoing"]].map(([title, timeframe]) => ({ id: newId(), title, job_id: null, due_date: null as any, priority: "low", done: false, timeframe: timeframe as any, auto_key: null, completed_at: null, created_at: ts(-8) }))),
   money_snapshot: [{ id: 1, updated_at: ts(-1), data: { as_of: day(-1), invoices: [
-    { ref: "S-1015", customer: "Bayside Plaza", amount: 7850, due: day(-17), days_overdue: 17 }, { ref: "S-1016", customer: "Union Mill Lofts", amount: 9400, due: day(11), days_overdue: -11 }] } }],
+    { ref: "S-1015", customer: "Bayside Plaza", amount: 7850, due: day(-17), days_overdue: 17 }, { ref: "S-1016", customer: "Union Mill Lofts", amount: 9400, due: day(11), days_overdue: -11 }, { ref: "Harborview Condos", customer: "Harborview Condos", amount: 6000, due: day(-4), days_overdue: 4 }] } }],
   contacts: [{ id: newId(), name: "Taylor Sample", company: "Example Management", next_date: day(-1), next_action: "Call", stage: "Contacted", tier: "A" }],
   vendor_overview: [], mkt_tasks: [], mkt_action_proposals: [], alert_dismissals: [],
   app_settings: [{ key: "pay_model", value: JSON.stringify({ owner_day_target: 600, work_days_per_month: 20, overhead: [{ label: "Truck", monthly: 2500 }, { label: "Insurance", monthly: 2500 }] }) }],
