@@ -11,6 +11,7 @@ import { LOST_REASONS, revenueOf, fmtDate, todayISO } from "@/lib/format";
 import { askText } from "@/components/Dialogs";
 import { showError, showToast } from "@/components/Toaster";
 import { partnerLabel } from "@/lib/partners";
+import { jobMade, madeTotal, type Made } from "@/lib/jobMade";
 
 /* ============================================================
    REPORTS — the view across jobs the app never had. Everything here
@@ -30,6 +31,27 @@ import { partnerLabel } from "@/lib/partners";
    ============================================================ */
 
 const fmt0 = (n: number) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const signed0 = (n: number) => (Math.round(n) < 0 ? "-" : "") + fmt0(Math.abs(n));
+
+/** You / Isola / Together, on a job card, a work type or a list total. */
+function MadeLine({ mike, isola, together, sub, total }: { mike: number; isola: number; together: number; sub?: string; total?: boolean }) {
+  const cell = (label: string, v: number, tone: string) => (
+    <div className="min-w-0">
+      <div className="truncate text-xs text-neutral-400">{label}</div>
+      <div className={cn("truncate text-sm font-semibold tabular-nums", tone)}>{signed0(v)}</div>
+    </div>
+  );
+  return (
+    <div className={cn(total ? "rounded-lg border border-border bg-white/[0.04] px-3 py-2" : "mt-1.5 border-t border-white/[0.06] pt-1.5")}>
+      <div className="grid grid-cols-3 gap-2">
+        {cell("You made", mike, mike < 0 ? "text-red-300" : "text-emerald-300")}
+        {cell("Isola made", isola, "text-amber-300")}
+        {cell("Together", together, together < 0 ? "text-red-300" : "text-white")}
+      </div>
+      {sub ? <div className="mt-0.5 text-xs text-neutral-500">{sub}</div> : null}
+    </div>
+  );
+}
 
 type Drill = { kind: "tile" | "type"; key: string; label: string } | null;
 
@@ -44,20 +66,24 @@ export default function ReportsTab() {
   const [drill, setDrill] = useState<Drill>(null);
   const [jobs, setJobs] = useState<any[]>([]);
   const [cos, setCos] = useState<any[]>([]);
+  const [costs, setCosts] = useState<any[]>([]);
+  const [owners, setOwners] = useState<string[]>([]);
   const [busy, setBusy] = useState("");
 
   async function load() {
     setErr(null);
     try {
-      const [f, hj, e, c, m, co] = await withTimeout(Promise.all([
+      const [f, hj, e, c, m, co, jc, w] = await withTimeout(Promise.all([
         supabase.from("job_financials").select("*"),
-        supabase.from("jobs").select("id,job_name,customer,customer_id,status,price,price_amount,contract_holder,isola_cut,est_costs,quoted_date,won_date,lost_date,lost_reason,created_at,completed_date,invoiced_date,paid_date"),
+        supabase.from("jobs").select("id,job_name,customer,customer_id,status,price,price_amount,contract_holder,isola_cut,est_costs,quoted_date,won_date,lost_date,lost_reason,created_at,completed_date,invoiced_date,paid_date,partner,thm_deal,partner_share,mike_days,mike_days_est"),
         supabase.from("estimates").select("id,status,sell_price,cost_total,customer_id,job_type"),
         supabase.from("customers").select("id,name,client_type"),
         supabase.from("money_snapshot").select("data,updated_at").eq("id", 1).maybeSingle(),
         supabase.from("change_orders").select("id,job_id,co_number,title,amount,status,billed,billed_at,approved_at,created_at").order("created_at", { ascending: false }),
+        supabase.from("job_costs").select("job_id,entry_date,category,vendor,worker,amount,status,notes").range(0, 9999),
+        supabase.from("workers").select("name").eq("is_owner", true),
       ]));
-      const bad = firstError(f, hj, e, c, m, co);
+      const bad = firstError(f, hj, e, c, m, co, jc, w);
       if (bad) throw new Error(bad);
       // THM holds the contract -> the price is THM's money. Isola's revenue on it is
       // only Mike's cut (isola_cut, set at closeout); costs are inside that cut.
@@ -70,6 +96,7 @@ export default function ReportsTab() {
       })); setEsts(e.data ?? []); setCusts(c.data ?? []);
       setQbo(m.data ?? null);
       setJobs(hj.data ?? []); setCos(co.data ?? []);
+      setCosts(jc.data ?? []); setOwners((w.data ?? []).map((x: any) => String(x.name ?? "")).filter(Boolean));
       setLoading(false);
     } catch (e: any) {
       setErr(e?.message === "timeout" ? "No response — check your signal." : e?.message ?? String(e));
@@ -101,12 +128,18 @@ export default function ReportsTab() {
   const qboAR = Number(qbo?.data?.total_ar ?? 0);
   const unlinkedAR = qboAR > 0 ? qboAR - owedReal : 0;
 
-  // what Mike actually keeps, once costs and the partner are out
-  const totKeep = withCosts.reduce((s, f) => s + Number(f.net_to_isola || 0), 0);
+  // what Mike made and what Isola made, job by job (rules in lib/jobMade.ts)
+  const costsOf = new Map<string, any[]>();
+  costs.forEach((c) => { const l = costsOf.get(c.job_id); if (l) l.push(c); else costsOf.set(c.job_id, [c]); });
+  const jobOf = new Map(jobs.map((j) => [j.id, j]));
+  const made = new Map<string, Made>(fin.map((f) => [f.job_id, jobMade(f, jobOf.get(f.job_id), costsOf.get(f.job_id) ?? [], owners)]));
+  const madeOf = (list: any[]) => madeTotal(list.map((f) => made.get(f.job_id)!));
+  const finished = fin.filter((f) => f.status === "complete");
+  const counted = finished.filter((f) => made.get(f.job_id)!.ok);
+  const leftOut = finished.filter((f) => !made.get(f.job_id)!.ok);
+  const mt = madeOf(finished);
   const totPartner = priced.reduce((s, f) => s + Number(f.partner_share || 0), 0);
-  const trueMargin = withCosts.length
-    ? (totKeep / withCosts.reduce((s, f) => s + Number(f.contract_total || 0), 0)) * 100
-    : 0;
+  const trueMargin = mt.contract > 0 ? (mt.together / mt.contract) * 100 : 0;
 
   // margin by work type — only jobs with real costs, else it's fiction
   const byType: Record<string, { rev: number; cost: number; n: number }> = {};
@@ -118,7 +151,7 @@ export default function ReportsTab() {
     byType[k].n += 1;
   });
   const typeRows = Object.entries(byType)
-    .map(([k, v]) => ({ type: k, ...v, margin: v.rev > 0 ? ((v.rev - v.cost) / v.rev) * 100 : 0 }))
+    .map(([k, v]) => ({ type: k, ...v, made: madeOf(withCosts.filter((f) => (f.work_type || "Uncategorized").trim() === k)), margin: v.rev > 0 ? ((v.rev - v.cost) / v.rev) * 100 : 0 }))
     .sort((a, b) => b.rev - a.rev);
 
   const variance = fin.filter((f) => Number(f.estimated_cost) > 0 && Number(f.actual_cost) > 0);
@@ -219,7 +252,10 @@ export default function ReportsTab() {
       case "owed":       return invoiced.filter((f) => Number(f.balance_due) > 0).sort((a, b) => Number(b.balance_due) - Number(a.balance_due));
       case "quoted":     return quoted.sort((a, b) => Number(b.contract_total) - Number(a.contract_total));
       case "contracted": return priced.sort((a, b) => Number(b.contract_total) - Number(a.contract_total));
-      case "keep":       return withCosts.sort((a, b) => Number(b.net_to_isola) - Number(a.net_to_isola));
+      case "mike":       return [...counted].sort((a, b) => made.get(b.job_id)!.mike - made.get(a.job_id)!.mike);
+      case "isola":      return [...counted].sort((a, b) => made.get(b.job_id)!.isola - made.get(a.job_id)!.isola);
+      case "together":   return [...counted].sort((a, b) => made.get(b.job_id)!.together - made.get(a.job_id)!.together);
+      case "leftout":    return [...leftOut].sort((a, b) => Number(b.contract_total) - Number(a.contract_total));
       case "partner":    return priced.filter((f) => Number(f.partner_share) > 0).sort((a, b) => Number(b.partner_share) - Number(a.partner_share));
       case "missing":    return missing.sort((a, b) => Number(b.contract_total) - Number(a.contract_total));
       case "unbilled":   return unbilled.sort((a, b) => Number(b.balance_due) - Number(a.balance_due));
@@ -242,6 +278,7 @@ export default function ReportsTab() {
   function drillPanel() {
     if (!drill) return null;
     const jobs = drillJobs(drill);
+    const t = madeOf(jobs);
     return (
       <Card className="border-white/25">
         <CardHeader>
@@ -251,6 +288,8 @@ export default function ReportsTab() {
           <Button variant="ghost" size="icon-sm" onClick={() => setDrill(null)} aria-label="Close"><X size={16} /></Button>
         </CardHeader>
         <CardContent className="space-y-2">
+          {t.n ? <MadeLine mike={t.mike} isola={t.isola} together={t.together} total
+            sub={t.left ? `${t.n} of ${jobs.length} jobs counted` : `${t.n} job${t.n === 1 ? "" : "s"}`} /> : null}
           {jobs.length === 0 ? (
             <p className="text-sm text-neutral-400">
               Nothing here yet — this figure comes from QuickBooks invoices with no job in the app.
@@ -277,12 +316,15 @@ export default function ReportsTab() {
                   {Number(f.actual_cost) > 0 ? (
                     <div className="mt-1 flex flex-wrap gap-2 text-xs text-neutral-500">
                       <span>cost {fmt0(Number(f.actual_cost))}</span>
-                      {Number(f.partner_share) > 0 ? <span className="text-amber-300/80">{partnerLabel(f.partner)} {fmt0(Number(f.partner_share))}</span> : null}
-                      <span className="text-emerald-400/80">you keep {fmt0(Number(f.net_to_isola))}</span>
+                      {made.get(f.job_id)!.partner > 0 ? <span className="text-amber-300/80">{partnerLabel(f.partner)} {fmt0(made.get(f.job_id)!.partner)}</span> : null}
                     </div>
-                  ) : (
-                    <div className="mt-1 text-xs text-amber-300/70">no costs logged — margin not real</div>
-                  )}
+                  ) : null}
+                  {(() => {
+                    const m = made.get(f.job_id)!;
+                    return m.ok
+                      ? <MadeLine mike={m.mike} isola={m.isola} together={m.together} sub={m.note} />
+                      : <div className={cn("mt-1 text-xs", f.status === "complete" ? "text-amber-300/80" : "text-neutral-500")}>{m.reason}{f.status === "complete" ? ", so it is left out of what you and Isola made" : ""}</div>;
+                  })()}
                 </a>
               ))}
             </div>
@@ -302,16 +344,32 @@ export default function ReportsTab() {
         {tile("owed", "Invoiced — owed", fmt0(owedReal), "billed, not paid", owedReal > 0 ? "warn" : undefined)}
         {tile("quoted", "Quoted pipeline", fmt0(quotedTotal), `${quoted.length} priced, no invoice`)}
         {tile("contracted", "Contracted", fmt0(totContract), `${priced.length} priced jobs`)}
-        {/* ---- what's actually yours ---- */}
-        {tile("keep", "You keep", fmt0(totKeep), `${withCosts.length} jobs with costs`, "ok")}
         {tile("partner", "To partners", fmt0(totPartner), "Partner profit shares", totPartner > 0 ? "warn" : undefined)}
         {tile("unbilled", "Done, not billed", fmt0(unbilledTotal), `${unbilled.length} job${unbilled.length === 1 ? "" : "s"}${unbilledCOs.length ? ` + ${unbilledCOs.length} change order${unbilledCOs.length === 1 ? "" : "s"}` : ""}`, unbilledTotal > 0 ? "warn" : undefined)}
       </div>
 
+      {/* ---- who made what, on finished jobs ---- */}
+      <section>
+        <SectionTitle>What you made and what Isola made</SectionTitle>
+        <div className="grid grid-cols-3 gap-2">
+          {tile("mike", "You made", signed0(mt.mike), "after every cost", "ok")}
+          {tile("isola", "Isola made", signed0(mt.isola), "day overhead + machine", "ok")}
+          {tile("together", "Together", signed0(mt.together), `${mt.n} finished job${mt.n === 1 ? "" : "s"}`)}
+        </div>
+        {leftOut.length ? (
+          <button onClick={() => toggle("tile", "leftout", "Left out of the totals")}
+            className={cn("mt-2 flex min-h-[40px] w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm text-amber-200", isOpen("tile", "leftout") ? "border-amber-400 bg-amber-500/15" : "border-amber-500/40 bg-amber-500/10 hover:border-amber-400/70")}>
+            <AlertTriangle size={16} className="shrink-0 text-amber-300" />
+            <span className="min-w-0 flex-1">{leftOut.length} finished job{leftOut.length === 1 ? " is" : "s are"} left out because the price, costs or days are missing. Tap to see which.</span>
+            <ChevronRight size={16} className="shrink-0 text-amber-300/70" />
+          </button>
+        ) : null}
+      </section>
+
       {drill?.kind === "tile" ? drillPanel() : null}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {withCosts.length ? (
+        {mt.n ? (
           <Card>
             <CardContent className="pt-4">
               <div className="flex items-baseline justify-between">
@@ -319,8 +377,8 @@ export default function ReportsTab() {
                 <span className="text-2xl font-semibold tabular-nums text-white">{trueMargin.toFixed(1)}%</span>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-neutral-500">
-                What you keep, over what you billed, on the {withCosts.length} jobs that have real costs against them —
-                after job costs and after the partner's share. Job-level margins read far higher; this is the one that pays you.
+                What you and Isola made together, over what you billed, on the {mt.n} finished jobs counted above,
+                after job costs and after the partner's share. The margins by work type below are before the partner's share.
               </p>
             </CardContent>
           </Card>
@@ -393,6 +451,7 @@ export default function ReportsTab() {
                 </div>
                 <Progress value={r.margin} tone={r.margin < 20 ? "warn" : "ok"} />
                 <div className="text-xs text-neutral-500">{fmt0(r.rev)} billed · {fmt0(r.cost)} cost · {fmt0(r.rev - r.cost)} net</div>
+                {r.made.n ? <MadeLine mike={r.made.mike} isola={r.made.isola} together={r.made.together} sub={r.made.n < r.n ? `${r.made.n} of ${r.n} jobs counted` : ""} /> : <div className="text-xs text-amber-300/80">Not finished, or days missing, so no split yet</div>}
               </button>
             ))}
           </CardContent>
@@ -574,8 +633,9 @@ export default function ReportsTab() {
       </div>
 
       <p className="text-xs leading-relaxed text-neutral-500">
-        One caveat worth holding onto: even "you keep" is job-level. Truck, insurance, phone, fuel
-        between jobs and your own unbilled hours aren't in here. Real business profit is lower.
+        Isola made is the day overhead ($200 a working day, $250 from Dec 7, 2026) plus $500 each time the machine
+        charge is logged on a job. You made is the rest after costs, your own labor included. On a Nature's Frontier
+        split it is your half with no day overhead taken out, and on a THM split it is after THM's half.
       </p>
     </div>
   );
