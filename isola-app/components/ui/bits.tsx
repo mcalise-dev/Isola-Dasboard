@@ -45,7 +45,7 @@ export function Stat({ label, value, hint, tone, onClick, className }: { label: 
     <Comp onClick={onClick} className={cn("rounded-xl border border-border bg-card px-4 py-3 text-left own:max-md:min-w-0 own:max-md:px-3 own:max-md:py-2", onClick && "hover:border-white/20 transition-colors", className)}>
       <div className="text-[13px] font-medium text-neutral-400 own:max-md:truncate own:max-md:text-xs">{label}</div>
       <div className={cn("mt-1 text-2xl font-semibold tabular-nums tracking-tight text-white own:max-md:mt-0 own:max-md:truncate own:max-md:text-lg", tone === "ok" && "text-emerald-300", tone === "warn" && "text-amber-300", tone === "bad" && "text-red-300")}>{value}</div>
-      {hint ? <div className="mt-0.5 text-xs text-neutral-500 own:max-md:mt-0 own:max-md:truncate">{hint}</div> : null}
+      {hint ? <div className="mt-0.5 text-xs text-neutral-500 own:max-md:mt-0 own:max-md:line-clamp-2 own:max-md:leading-snug">{hint}</div> : null}
     </Comp>
   );
 }
