@@ -193,6 +193,23 @@ export default function HomeScreen() {
               </div>
             )}
           {hidden && items.length ? <button onClick={clear} className="mt-2 text-xs text-neutral-500 hover:text-white">{hidden} snoozed · show</button> : null}
+          {/* phone: the Pipeline button at the bottom opens these same stages */}
+          <Card className="mt-6 hidden p-4 md:block">
+            <div className="mb-2 flex items-center"><h2 className="text-[15px] font-semibold text-white">Pipeline</h2><Link href="/" className="ml-auto text-xs font-semibold text-neutral-400 hover:text-white">All jobs</Link></div>
+            <div className="grid grid-cols-2 gap-x-8">
+            {PIPELINE.map((s) => {
+              const n = a?.counts[s] ?? 0;
+              const max = Math.max(1, ...PIPELINE.map((x) => a?.counts[x] ?? 0));
+              return (
+                <Link key={s} href={`/?stage=${s}`} className="grid grid-cols-[104px_1fr_24px] items-center gap-2 py-1 text-[13px] hover:opacity-80">
+                  <span className="truncate text-neutral-400">{STATUS_META[s].label}</span>
+                  <span className="h-1 overflow-hidden rounded-full bg-white/[0.06]"><span className={cn("block h-full rounded-full", s === "complete" ? "bg-emerald-400" : "bg-brand/80")} style={{ width: `${(n / max) * 100}%` }} /></span>
+                  <span className="text-right font-semibold tabular-nums text-white">{n}</span>
+                </Link>
+              );
+            })}
+            </div>
+          </Card>
         </section>
 
         <aside className="min-w-0 space-y-4 lg:col-start-2 lg:row-start-3">
@@ -216,22 +233,6 @@ export default function HomeScreen() {
                 </div>
               ))}
             {week.length > 2 ? <button onClick={() => setWeekOpen(!weekOpen)} className="flex min-h-[40px] w-full items-center justify-center border-t border-white/[0.06] text-[13px] font-semibold text-neutral-300 md:hidden">{weekOpen ? "Show less" : `Show ${week.length - 2} more day${week.length === 3 ? "" : "s"}`}</button> : null}
-          </Card>
-
-          {/* phone: the Pipeline button at the bottom opens these same stages */}
-          <Card className="hidden p-4 md:block">
-            <div className="mb-2 flex items-center"><h2 className="text-[15px] font-semibold text-white">Pipeline</h2><Link href="/" className="ml-auto text-xs font-semibold text-neutral-400 hover:text-white">All jobs</Link></div>
-            {PIPELINE.map((s) => {
-              const n = a?.counts[s] ?? 0;
-              const max = Math.max(1, ...PIPELINE.map((x) => a?.counts[x] ?? 0));
-              return (
-                <Link key={s} href={`/?stage=${s}`} className="grid grid-cols-[104px_1fr_24px] items-center gap-2 py-1 text-[13px] hover:opacity-80">
-                  <span className="truncate text-neutral-400">{STATUS_META[s].label}</span>
-                  <span className="h-1 overflow-hidden rounded-full bg-white/[0.06]"><span className={cn("block h-full rounded-full", s === "complete" ? "bg-emerald-400" : "bg-brand/80")} style={{ width: `${(n / max) * 100}%` }} /></span>
-                  <span className="text-right font-semibold tabular-nums text-white">{n}</span>
-                </Link>
-              );
-            })}
           </Card>
         </aside>
       </div>

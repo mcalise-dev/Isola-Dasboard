@@ -206,7 +206,7 @@ export default function JobsScreen() {
         const nx = ctx.next[j.id];
         if (!nx || j.status === "lost") return <span className="text-neutral-600">—</span>;
         const late = nx.due_date && nx.due_date < today;
-        return <div className="max-w-[220px] truncate text-[13px]"><span className={late ? "text-red-400" : "text-neutral-300"}>{nx.title}</span>{nx.due_date ? <span className={cn("ml-1.5 text-xs", late ? "text-red-400" : "text-neutral-500")}>{late ? "late · " : ""}{fmtDate(nx.due_date).replace(/^\w+, /, "")}</span> : null}</div>;
+        return <div className="max-w-[220px] text-[13px]"><span className={cn("block truncate", late ? "text-red-400" : "text-neutral-300")}>{nx.title}</span>{nx.due_date ? <span className={cn("block text-xs", late ? "text-red-400" : "text-neutral-500")}>{late ? "late · " : ""}{fmtDate(nx.due_date).replace(/^\w+, /, "")}</span> : null}</div>;
       },
     },
     {
