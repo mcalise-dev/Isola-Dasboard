@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { money, fmtDate, jobLabel, parsePrice, revenueOf, isThmContract, todayISO, fmtPrice } from "@/lib/format";
+import { jobForInvoice, linkFields } from "@/lib/invoiceMatch";
 import { showError, showToast } from "@/components/Toaster";
 import { withTimeout, firstError } from "@/lib/load";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,7 @@ export default function MoneyTab() {
       const [m, t, j, c] = await withTimeout(Promise.all([
         supabase.from("money_snapshot").select("data,updated_at").eq("id", 1),
         supabase.from("thm_ledger").select("side,amount,bucket,is_open"),
-        supabase.from("jobs").select("id,job_name,customer,customer_id,location,job,price,status,billing_type,completed_date,invoiced_date,paid_date,paid_amount,paid_method,qbo_invoice_ref,due_date,terms,contract_holder,isola_cut"),
+        supabase.from("jobs").select("id,job_name,customer,customer_id,location,job,price,price_amount,status,billing_type,completed_date,invoiced_date,paid_date,paid_amount,paid_method,qbo_invoice_ref,due_date,terms,contract_holder,isola_cut"),
         supabase.from("customers").select("id,name,qbo_names,payment_terms"),
       ]));
       const e = firstError(m, t, j, c);
@@ -80,10 +81,8 @@ export default function MoneyTab() {
 
   // tie an invoice to a job: an explicit link first, then customer + matching amount
   const jobFor = (i: Inv) => {
-    if (i.ref) {
-      const exact = jobs.find((j) => j.qbo_invoice_ref && String(j.qbo_invoice_ref).split(/[,\s]+/).includes(String(i.ref)));
-      if (exact) return exact;
-    }
+    const linked = jobForInvoice(jobs, i);
+    if (linked) return linked;
     const c = custFor(i.customer);
     if (!c) return null;
     const mine = jobs.filter((j) => j.customer_id === c.id);
@@ -117,10 +116,11 @@ export default function MoneyTab() {
     load();
   }
   async function linkInvoice(jobId: string, inv: Inv) {
+    const job = jobs.find((j) => j.id === jobId);
+    if (!job) return;
     setBusy(jobId);
     const { error } = await supabase.from("jobs").update({
-      qbo_invoice_ref: inv.ref ?? null, due_date: inv.due ?? null,
-      invoiced_date: inv.due ? new Date(new Date(inv.due).getTime() - 30 * 86400000).toISOString().slice(0, 10) : null,
+      ...linkFields(job, inv),
       updated_at: new Date().toISOString(),
     }).eq("id", jobId);
     setBusy("");
@@ -143,7 +143,7 @@ export default function MoneyTab() {
   // not owed yet, so they stay out of the tiles, the aging bar and the overdue list.
   // T&M jobs are the exception: a T&M invoice bills work already done (e.g. CHEMOWA-2 while Chemowa stays open), so it's owed.
   const openInv = allInvoices.filter((i) => { const j = jobFor(i); return !(j && j.paid_date); });
-  const billedAhead = openInv.filter((i) => { const j = i.ref ? jobs.find((x) => String(x.qbo_invoice_ref ?? "").split(/[,\s]+/).includes(String(i.ref))) : null; return j && j.status !== "complete" && j.billing_type !== "tm"; });
+  const billedAhead = openInv.filter((i) => { const j = jobForInvoice(jobs, i); return j && j.status !== "complete" && j.billing_type !== "tm"; });
   const invoices = openInv.filter((i) => !billedAhead.includes(i));
   const overdueList = invoices.filter((i) => i.days_overdue > 0).sort((a, b) => b.days_overdue - a.days_overdue);
   const currentList = invoices.filter((i) => i.days_overdue <= 0).sort((a, b) => (a.due < b.due ? -1 : 1));

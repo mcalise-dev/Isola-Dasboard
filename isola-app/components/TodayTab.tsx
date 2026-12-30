@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import MyClock from "@/components/MyClock";
 import PipelineNumbers from "@/components/PipelineNumbers";
 import { daysSince, fmtDate, parsePrice } from "@/lib/format";
+import { jobForInvoice } from "@/lib/invoiceMatch";
 import { proposalFollowup, invoiceReminder, reviewRequest, followupStage, invoiceStage, mailto, isThmInvoice, money$ } from "@/lib/emails";
 import { withTimeout, firstError } from "@/lib/load";
 import { showError, showToast } from "@/components/Toaster";
@@ -193,12 +194,11 @@ export default function TodayTab() {
   }
 
   // ---------- 3. money ----------
-  // qbo_invoice_ref can hold several refs ("113, 119")
-  const jobForRef = (ref: any) => jobs.find((j) => String(j.qbo_invoice_ref ?? "").split(/[,\s]+/).includes(String(ref))) ?? null;
-  const allOpen: any[] = ((snap?.invoices ?? []) as any[]).filter((i) => !isThmInvoice(i) && !jobForRef(i.ref)?.paid_date);
+  const jobForRef = (i: any) => jobForInvoice(jobs, i);
+  const allOpen: any[] = ((snap?.invoices ?? []) as any[]).filter((i) => !isThmInvoice(i) && !jobForRef(i)?.paid_date);
   // Mike writes some invoices in QuickBooks ahead of time and sends them once the job is done.
   // An invoice on a job that isn't Complete yet is "billed ahead" — never chased, not counted as overdue.
-  const billedAhead = allOpen.filter((i) => { const j = jobForRef(i.ref); return j && j.status !== "complete"; });
+  const billedAhead = allOpen.filter((i) => { const j = jobForRef(i); return j && j.status !== "complete"; });
   const invoices = allOpen.filter((i) => !billedAhead.includes(i));
   const lateInv = invoices.filter((i) => i.days_overdue > 0).sort((a, b) => b.days_overdue - a.days_overdue);
   const owed = invoices.reduce((a, i) => a + Number(i.amount), 0);
@@ -209,7 +209,7 @@ export default function TodayTab() {
   function invoiceMail(i: any) {
     const stage = invoiceStage(i.days_overdue);
     if (!stage) return null;
-    const j = jobForRef(i.ref);
+    const j = jobForRef(i);
     const who = emailFor(j?.customer_id, i.customer);
     const e = invoiceReminder(stage, { contact: who.name, ref: String(i.ref), amount: Number(i.amount), due: i.due, job: j?.job_name ?? null });
     return { href: mailto(who.to, e), to: who.to, stage };
@@ -383,7 +383,7 @@ export default function TodayTab() {
               <Badge variant="muted" className="ml-auto">{billedAhead.length}</Badge>
             </div>
             <div className="space-y-0.5">
-              {billedAhead.map((i, idx) => { const j = jobForRef(i.ref); return (
+              {billedAhead.map((i, idx) => { const j = jobForRef(i); return (
                 <Link key={idx} href={j ? `/?job=${j.id}` : "/money"} className="flex min-h-[32px] items-center justify-between gap-2 text-xs text-neutral-400 hover:text-neutral-200">
                   <span className="truncate">#{i.ref} · {j?.job_name || i.customer}</span>
                   <span className="shrink-0 tabular-nums">{money$(Number(i.amount))}</span>

@@ -111,7 +111,7 @@ export function MoneyPanel({ job }: { job: any }) {
   const coOpen = cos.filter((c) => c.status === "draft" || c.status === "sent");
   const contract = base + coApproved;
   const paid = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
-  const owed = contract - paid;
+  const owed = Math.max(0, contract - paid); // paid over the contract still means nothing is owed
   const pctPaid = contract > 0 ? Math.min(100, (paid / contract) * 100) : 0;
   const paidByStage = (k: string) => payments.filter((p) => p.stage === k).reduce((s, p) => s + Number(p.amount || 0), 0);
   const billingHref = `/billing?job=${job.id}`;
@@ -125,7 +125,7 @@ export function MoneyPanel({ job }: { job: any }) {
       <div className="grid grid-cols-3 gap-2">
         <Stat label="Contract" value={fmt0(contract)} hint={coApproved > 0 ? `incl. ${fmt0(coApproved)} COs` : undefined} />
         <Stat label="Paid" value={fmt0(paid)} tone={paid > 0 ? "ok" : undefined} />
-        <Stat label="Balance" value={fmt0(owed)} tone={owed > 0.005 ? "warn" : contract > 0 ? "ok" : undefined} />
+        <Stat label="Balance" value={fmt0(owed)} hint={owed <= 0.005 && paid > 0 ? "Paid in full" : undefined} tone={owed > 0.005 ? "warn" : contract > 0 ? "ok" : undefined} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

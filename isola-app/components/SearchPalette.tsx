@@ -5,6 +5,7 @@ import * as D from "@radix-ui/react-dialog";
 import { defaultFilter } from "cmdk";
 import { createClient } from "@/lib/supabase/client";
 import { STATUS_META, fmtPrice, fmtDate, todayISO } from "@/lib/format";
+import { jobForInvoice } from "@/lib/invoiceMatch";
 import { withTimeout } from "@/lib/load";
 import { ALL_ITEMS } from "@/lib/nav";
 import { loadRecents, pushRecent, type Recent } from "@/lib/recents";
@@ -152,7 +153,7 @@ export default function SearchPalette() {
     if (!open || data) return;
     const sb = createClient();
     Promise.all([
-      sb.from("jobs").select("id,job_name,customer,location,job,status,price,qbo_invoice_ref,updated_at").order("updated_at", { ascending: false }),
+      sb.from("jobs").select("id,job_name,customer,location,job,status,price,price_amount,paid_amount,due_date,qbo_invoice_ref,updated_at").order("updated_at", { ascending: false }),
       sb.from("customers").select("id,name,contact_name,phone,email,address,qbo_names"),
       sb.from("money_snapshot").select("data").eq("id", 1).maybeSingle(),
       sb.from("contacts").select("id,name,company,tier,stage,phone,email"),
@@ -343,7 +344,7 @@ export default function SearchPalette() {
                   </CommandGroup>
                   <CommandGroup heading="Open invoices">
                     {data.invoices.map((i: any) => {
-                      const job = data.jobs.find((j) => j.qbo_invoice_ref && String(j.qbo_invoice_ref) === String(i.ref));
+                      const job = jobForInvoice(data.jobs, i);
                       return (
                         <CommandItem key={i.ref} value={`invoice ${i.ref} ${i.customer} ${i.amount}`} onSelect={() => go(job ? `/jobs/${job.id}` : "/money")}>
                           <Row icon={FileText} title={`Invoice ${i.ref}`}
