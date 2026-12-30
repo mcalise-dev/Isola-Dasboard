@@ -98,7 +98,7 @@ export default function CustomerRecord({ id }: { id: string }) {
         <Skeleton className="mb-2 h-4 w-28" />
         <Skeleton className="mb-5 h-8 w-72" />
         <div className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[74px]" />)}</div>
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]"><Skeleton className="h-80" /><Skeleton className="h-80" /></div>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]"><Skeleton className="h-80" /><Skeleton className="h-80" /></div>
       </div>
     );
   }
@@ -211,7 +211,7 @@ export default function CustomerRecord({ id }: { id: string }) {
         <Stat label="Jobs" value={jobs.length} hint={`${jobs.filter((j) => j.status === "complete").length} complete`} />
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid items-start grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* main */}
         <div className="min-w-0">
           <Tabs value={tab} onValueChange={setTab}>

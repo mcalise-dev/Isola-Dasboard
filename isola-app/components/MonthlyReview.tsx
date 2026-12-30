@@ -143,7 +143,7 @@ export default function MonthlyReview() {
       ) : null}
 
       {best ? (
-        <div className="grid gap-2 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           <Card><CardContent className="pt-4">
             <div className="text-xs font-semibold uppercase tracking-wide text-emerald-400">Best job</div>
             <Link href={`/jobs/${best.j.id}`} className="mt-1 block truncate text-sm font-semibold text-white hover:underline">{nameOf(best.j)}</Link>
@@ -162,7 +162,7 @@ export default function MonthlyReview() {
       <section>
         <SectionTitle>Jobs finished in {monthLabel(mo, false)}</SectionTitle>
         {s.rows.length ? (
-          <div className="grid gap-2 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {[...s.rows].sort((a: any, b: any) => b.rev - a.rev).map((r: any) => (
               <Link key={r.j.id} href={`/jobs/${r.j.id}`} className="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 hover:border-white/25">
                 <div className="min-w-0">

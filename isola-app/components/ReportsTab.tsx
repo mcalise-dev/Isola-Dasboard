@@ -256,7 +256,7 @@ export default function ReportsTab() {
               Nothing here yet — this figure comes from QuickBooks invoices with no job in the app.
             </p>
           ) : (
-            <div className="grid gap-2 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
               {jobs.map((f) => (
                 <a key={f.job_id} href={`/billing?job=${f.job_id}`}
                   className="block rounded-lg border border-border bg-neutral-950 px-3 py-2.5 transition-colors hover:border-white/25">
@@ -310,7 +310,7 @@ export default function ReportsTab() {
 
       {drill?.kind === "tile" ? drillPanel() : null}
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {withCosts.length ? (
           <Card>
             <CardContent className="pt-4">
@@ -401,7 +401,7 @@ export default function ReportsTab() {
 
       {drill?.kind === "type" ? drillPanel() : null}
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {/* ---- estimate vs actual ---- */}
         <Card>
           <CardHeader><CardTitle>Estimate vs actual</CardTitle></CardHeader>
@@ -453,7 +453,7 @@ export default function ReportsTab() {
         </Card>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {/* ---- win / loss, from the jobs (v6.9) ---- */}
         <Card>
           <CardHeader><CardTitle>Win / loss · last 6 months</CardTitle></CardHeader>

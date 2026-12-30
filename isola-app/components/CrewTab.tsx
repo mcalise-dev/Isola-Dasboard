@@ -113,7 +113,7 @@ export default function CrewTab() {
       {onClock.length ? (
         <section>
           <SectionTitle><span className="text-amber-300">On the clock right now</span></SectionTitle>
-          <div className="grid gap-2 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {onClock.map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
                 <div className="min-w-0">
@@ -131,7 +131,7 @@ export default function CrewTab() {
         </section>
       ) : null}
 
-      <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
+      <div className="grid items-start grid-cols-1 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
         <section className="min-w-0">
           <SectionTitle>Last 14 days</SectionTitle>
           {unpaid.length === 0 ? (

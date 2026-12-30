@@ -174,7 +174,7 @@ export default function DailyLogTab() {
 
       {editing ? (
         <Card className="space-y-3 p-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Job">
               <JobPicker jobs={jobs} value={editing.job_id ?? ""} onChange={(id) => setEditing({ ...editing, job_id: id })} placeholder="Type to find the job…" />
             </Field>
@@ -227,7 +227,7 @@ export default function DailyLogTab() {
             </div>
           </Field>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Materials delivered">
               <Input value={editing.materials_received} onChange={(e) => setEditing({ ...editing, materials_received: e.target.value })} />
             </Field>
@@ -247,14 +247,14 @@ export default function DailyLogTab() {
       {today.length ? (
         <section>
           <SectionTitle>Today</SectionTitle>
-          <div className="grid items-start gap-3 md:grid-cols-2">{today.map(row)}</div>
+          <div className="grid items-start grid-cols-1 gap-3 md:grid-cols-2">{today.map(row)}</div>
         </section>
       ) : null}
 
       {earlier.length ? (
         <section>
           <SectionTitle>Earlier</SectionTitle>
-          <div className="grid items-start gap-3 md:grid-cols-2">{earlier.map(row)}</div>
+          <div className="grid items-start grid-cols-1 gap-3 md:grid-cols-2">{earlier.map(row)}</div>
         </section>
       ) : null}
 

@@ -26,7 +26,7 @@ export default function PlaybookScreen() {
       <SectionTitle>90-day rollout</SectionTitle>
       <ol className="mb-8 overflow-hidden rounded-xl border border-border">
         {PLAN.map((p) => (
-          <li key={p.window} className="grid gap-1 border-b border-border bg-card px-4 py-3 last:border-0 md:grid-cols-[120px_1fr_1fr] md:gap-4">
+          <li key={p.window} className="grid grid-cols-1 gap-1 border-b border-border bg-card px-4 py-3 last:border-0 md:grid-cols-[120px_1fr_1fr] md:gap-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-white">{p.window}{p.now ? <Badge variant="warning">Now</Badge> : null}</div>
             <div className="text-sm text-neutral-300">{p.work}</div>
             <div className="text-xs text-neutral-500"><span className="font-semibold text-neutral-400">Done when: </span>{p.gate}</div>

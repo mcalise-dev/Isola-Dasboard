@@ -132,7 +132,7 @@ function Inner() {
     showToast(`Enrolled ${ids.length} target${ids.length === 1 ? "" : "s"}`);
   }
 
-  if (loading) return <div><PageHeader title="Outreach" sub="Step-by-step sequences for your targets." /><div className="grid gap-3 md:grid-cols-[280px_1fr]"><Skeleton className="h-72" /><Skeleton className="h-96" /></div></div>;
+  if (loading) return <div><PageHeader title="Outreach" sub="Step-by-step sequences for your targets." /><div className="grid grid-cols-1 gap-3 md:grid-cols-[280px_1fr]"><Skeleton className="h-72" /><Skeleton className="h-96" /></div></div>;
 
   return (
     <div>
@@ -147,7 +147,7 @@ function Inner() {
       </div>
 
       {campaigns.length === 0 ? <Empty icon={<Workflow size={20} />} title="No campaigns yet" body="Create one from the classic campaign view." /> : (
-        <div className="grid gap-5 md:grid-cols-[260px_1fr] lg:grid-cols-[300px_1fr]">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-[260px_1fr] lg:grid-cols-[300px_1fr]">
           {/* campaign list */}
           <div>
             <div className="md:hidden">
@@ -372,7 +372,7 @@ function EnrollDialog({ open, onOpenChange, contacts, campName, onEnroll }: { op
 
 export default function OutreachScreen() {
   return (
-    <Suspense fallback={<div className="grid gap-3 md:grid-cols-[280px_1fr]"><Skeleton className="h-72" /><Skeleton className="h-96" /></div>}>
+    <Suspense fallback={<div className="grid grid-cols-1 gap-3 md:grid-cols-[280px_1fr]"><Skeleton className="h-72" /><Skeleton className="h-96" /></div>}>
       <Inner />
     </Suspense>
   );

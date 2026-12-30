@@ -192,7 +192,7 @@ export default function SnowTab() {
       {editC ? (
         <Card className="space-y-3 p-4">
           <Field label="Account name"><Input value={editC.name ?? ""} placeholder="Lincoln Property Mgmt — winter 26/27" onChange={(e) => setEditC({ ...editC, name: e.target.value })} /></Field>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Customer">
               <NativeSelect value={editC.customer_id ?? ""} onChange={(e) => setEditC({ ...editC, customer_id: e.target.value, property_id: "" })}>
                 <option value="">—</option>
@@ -232,7 +232,7 @@ export default function SnowTab() {
       ) : null}
 
       {contracts.length ? (
-        <div className="grid items-start gap-3 md:grid-cols-2">
+        <div className="grid items-start grid-cols-1 gap-3 md:grid-cols-2">
           {contracts.map((c) => {
             const evs = eventsFor(c.id);
             const gross = evs.reduce((s, e) => s + Number(e.billed_amount || 0), 0);

@@ -117,7 +117,7 @@ export default function SiteLinePanel({ jobId }: { jobId: string }) {
   if (!rows) return <ListSkeleton />;
 
   return (
-    <div className="grid gap-6 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
       <section className="space-y-4">
         <SectionTitle>Client link</SectionTitle>
         <Card className="space-y-3 p-4">

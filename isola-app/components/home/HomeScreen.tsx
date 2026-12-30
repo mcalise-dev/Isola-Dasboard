@@ -134,7 +134,7 @@ export default function HomeScreen() {
       </div>
 
       {/* phone order: today, money, needs attention, week. Desktop: money across the top, attention left, day and week right. */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto_1fr] lg:gap-6">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto_1fr] lg:gap-6">
         <div className="min-w-0 lg:col-start-2 lg:row-start-2"><TodayCard today={today} routeUrl={routeUrl} /></div>
 
         <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">

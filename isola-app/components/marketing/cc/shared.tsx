@@ -54,7 +54,7 @@ export function ConnectorGate({ providers, title, children }: { providers: strin
           </p>
         </div>
       ) : null}
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {providers.map((p) => {
           const c = by[p]; const info = PROVIDERS[p];
           if (!c || !info) return null;

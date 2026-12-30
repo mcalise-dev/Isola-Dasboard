@@ -146,7 +146,7 @@ function Inner() {
           What the tiers mean {showTiers ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
         </button>
         {showTiers ? (
-          <div className="mt-2 grid gap-2 text-xs text-neutral-400 sm:grid-cols-3">
+          <div className="mt-2 grid grid-cols-1 gap-2 text-xs text-neutral-400 sm:grid-cols-3">
             <div className="flex items-start gap-2 rounded-lg bg-white/[0.04] p-2.5"><TierBadge tier="A" /><span><b className="text-neutral-200">A</b> — decision maker at a target account. Personal outreach, calls, walk-throughs.</span></div>
             <div className="flex items-start gap-2 rounded-lg bg-white/[0.04] p-2.5"><TierBadge tier="B" /><span><b className="text-neutral-200">B</b> — worth a sequence. Enroll in a campaign and let the steps run.</span></div>
             <div className="flex items-start gap-2 rounded-lg bg-white/[0.04] p-2.5"><TierBadge tier="C" /><span><b className="text-neutral-200">C</b> — keep warm. Connect on LinkedIn, check in a few times a year.</span></div>

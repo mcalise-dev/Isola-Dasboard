@@ -51,7 +51,7 @@ export default function AccountingByJob() {
   const crewTotal = (toCrew ?? []).reduce((a, r) => a + r.total, 0);
 
   return (
-    <div className="mb-4 grid gap-3 md:mb-6 md:grid-cols-2">
+    <div className="mb-4 grid grid-cols-1 gap-3 md:mb-6 md:grid-cols-2">
       <Side title="Owed to me" total={meTotal} tone="ok" loading={toMe === null} empty="Nobody owes you on an active or finished job."
         rows={(toMe ?? []).map((r) => ({ key: r.job_id, href: `/jobs/${r.job_id}?tab=money`, name: r.job_name || r.customer, sub: r.job_name ? r.customer : r.status, amount: Number(r.balance_due) }))} />
       <Side title="I owe crew & subs" total={crewTotal} tone="warn" loading={toCrew === null} empty="You're square with everyone." more={{ href: "/payroll", label: "Pay them" }}

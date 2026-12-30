@@ -95,7 +95,7 @@ function CompanySection({ raw, save }: { raw: string | null; save: SaveFn }) {
       <SectionTitle>Company</SectionTitle>
       <Card>
         <CardContent className="pt-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Company name" className="sm:col-span-2"><Input value={f.name} onChange={set("name")} autoComplete="organization" /></Field>
             <Field label="Phone"><Input type="tel" value={f.phone} onChange={set("phone")} autoComplete="tel" /></Field>
             <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} autoComplete="email" /></Field>

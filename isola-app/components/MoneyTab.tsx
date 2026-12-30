@@ -249,14 +249,14 @@ export default function MoneyTab() {
       {overdueList.length ? (
         <section>
           <SectionTitle><span className="text-red-300">Overdue — money not collected</span></SectionTitle>
-          <div className="grid gap-2 md:grid-cols-2">{overdueList.map(invoiceRow)}</div>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">{overdueList.map(invoiceRow)}</div>
         </section>
       ) : null}
 
       {currentList.length ? (
         <section>
           <SectionTitle>Not yet due</SectionTitle>
-          <div className="grid gap-2 md:grid-cols-2">{currentList.map(invoiceRow)}</div>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">{currentList.map(invoiceRow)}</div>
         </section>
       ) : null}
 
@@ -279,7 +279,7 @@ export default function MoneyTab() {
       {unbilled.length ? (
         <section>
           <SectionTitle><span className="text-amber-300">Complete but not invoiced</span></SectionTitle>
-          <div className="grid gap-2 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {unbilled.map((j) => (
               <Link key={j.id} href={`/?job=${j.id}`} className="block rounded-xl border border-amber-500/40 bg-amber-500/[0.05] px-4 py-3 transition-colors hover:border-amber-400">
                 <div className="flex items-center justify-between gap-2">
@@ -303,7 +303,7 @@ export default function MoneyTab() {
             <span className="flex items-center gap-2 text-sm font-semibold text-emerald-300"><Check size={16} /> Collected · {collected.length}</span>
             <span className="flex items-center gap-1.5 text-sm tabular-nums text-neutral-400">{fmt$(collectedTotal)} <ChevronDown size={16} className={cn("transition-transform", showCollected && "rotate-180")} /></span>
           </button>
-          <div className={showCollected ? "grid gap-2 md:grid-cols-2" : "hidden"}>
+          <div className={showCollected ? "grid grid-cols-1 gap-2 md:grid-cols-2" : "hidden"}>
             {collected.map((j) => (
               <div key={j.id} className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.05] px-4 py-3">
                 <div className="flex items-center justify-between gap-2">

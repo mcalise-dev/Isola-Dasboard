@@ -199,7 +199,7 @@ export default function CashFlowTab() {
       {header}
 
       <Card>
-        <CardContent className="grid gap-3 pt-4 md:grid-cols-[1fr_auto] md:items-end">
+        <CardContent className="grid grid-cols-1 gap-3 pt-4 md:grid-cols-[1fr_auto] md:items-end">
           <Field label="Cash in the bank today">
             <div className="flex gap-2">
               <Input inputMode="decimal" value={bankIn} onChange={(e) => setBankIn(e.target.value)} placeholder="e.g. 18,500" className="tabular-nums" />

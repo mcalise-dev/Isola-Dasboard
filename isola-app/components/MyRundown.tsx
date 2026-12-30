@@ -140,7 +140,7 @@ export default function MyRundown() {
             </Button>
           </div>
           {isEditing ? (
-            <div className="mt-2.5 grid gap-2 border-t border-border pt-2.5 sm:grid-cols-2">
+            <div className="mt-2.5 grid grid-cols-1 gap-2 border-t border-border pt-2.5 sm:grid-cols-2">
               <Input defaultValue={i.title} aria-label="Title" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== i.title) patch(i, { title: v }); }} className="sm:col-span-2" />
               <Input type="date" aria-label="Day" value={i.plan_date ?? ""} onChange={(e) => patch(i, { plan_date: e.target.value || null })} />
               <NativeSelect aria-label="Horizon" value={i.horizon} onChange={(e) => patch(i, { horizon: e.target.value as Horizon })}>
@@ -204,7 +204,7 @@ export default function MyRundown() {
                   <span className={h.cls}>{h.label}</span>
                   <span className="ml-1.5 text-sm font-normal text-neutral-500">{list.length}</span>
                 </SectionTitle>
-                {list.length ? <div className="grid gap-1.5 md:grid-cols-2 md:gap-2">{list.map(row)}</div>
+                {list.length ? <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-2">{list.map(row)}</div>
                   : <p className="text-sm text-neutral-500">Nothing here.</p>}
               </section>
             );
@@ -219,7 +219,7 @@ export default function MyRundown() {
             {showDone ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             {showDone ? "Hide" : "Show"} done ({done.length})
           </Button>
-          {showDone ? <div className="mt-2.5 grid gap-2 md:grid-cols-2">{done.map(row)}</div> : null}
+          {showDone ? <div className="mt-2.5 grid grid-cols-1 gap-2 md:grid-cols-2">{done.map(row)}</div> : null}
         </div>
       ) : null}
     </div>

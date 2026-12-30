@@ -128,7 +128,7 @@ export function MoneyPanel({ job }: { job: any }) {
         <Stat label="Balance" value={fmt0(owed)} tone={owed > 0.005 ? "warn" : contract > 0 ? "ok" : undefined} />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-4">
           <Card>
             <CardHeader><CardTitle>Contract</CardTitle></CardHeader>
@@ -436,7 +436,7 @@ export function DocsPanel({ jobId }: { jobId: string }) {
   if (!docs) return <ListSkeleton />;
 
   return (
-    <div className="grid gap-6 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
       <section>
         <SectionTitle right={<Button asChild variant="outline" size="sm" className="h-9"><Link href="/docs"><Plus size={14} /> Add document</Link></Button>}>Documents ({docs.length})</SectionTitle>
         {docs.length === 0 ? (

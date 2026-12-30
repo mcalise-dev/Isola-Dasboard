@@ -213,7 +213,7 @@ export default function JobChecklist({ jobId, jobType }: { jobId: string; jobTyp
 
       {pickOpen ? (
         <div className="mb-3 rounded-2xl border border-white/[0.08] bg-neutral-950 p-3">
-          <div className="grid gap-1.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {(suggested.length ? suggested : templates).map((t) => (
               <button key={t.id} onClick={() => applyTemplate(t)} disabled={busy}
                 className="rounded-xl border border-white/[0.08] bg-neutral-900 px-3.5 py-2.5 text-left hover:border-white/25 disabled:opacity-50">
