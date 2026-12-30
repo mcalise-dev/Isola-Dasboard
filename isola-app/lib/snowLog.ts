@@ -75,3 +75,18 @@ export function nearest(sites: Site[], done: Map<string, unknown>, lat: number, 
   }
   return best && !done.has(best.id) ? best : null;
 }
+
+export type Truck = { no: string; name: string; salter?: string };
+export const TRUCKS: { group: string; tone: "or" | ""; list: Truck[] }[] = [
+  { group: "Plow / Salt Trucks", tone: "or", list: [
+    { no: "4", name: "2026 F550 (SNG)", salter: "3.0yd Salter" },
+    { no: "11", name: "2019 F550 (SNG)", salter: "3.0yd Salter" },
+    { no: "46", name: "2020 F550 (SNG)", salter: "3.0yd Salter" },
+    { no: "6", name: "2019 F250 (Extended Cab)", salter: "2.0yd Salter" },
+    { no: "2", name: "2019 F250 (Crew Cab)", salter: "1.5yd Salter" },
+  ] },
+  { group: "Shovel Trucks", tone: "", list: [
+    { no: "5", name: "2017 Chevy 2500" },
+    { no: "15", name: "2017 Ford F150" },
+  ] },
+];

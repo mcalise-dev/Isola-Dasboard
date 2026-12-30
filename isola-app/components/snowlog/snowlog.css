@@ -25,7 +25,10 @@
 .sl .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sl .big{border:0;border-radius:11px;min-height:96px;padding:10px;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:24px;line-height:1.15;color:#0b0f14!important;background:var(--bl);width:100%}
 .sl .big.or{background:var(--or)}.sl .big.gr{background:var(--gr)}.sl .big.rd{background:var(--rd);color:#fff!important}.sl .big.sm{min-height:56px;font-size:21px}
-.sl .big:active{filter:brightness(.82)}
+.sl .truck{display:block;width:100%;min-height:58px;padding:10px 16px;border:0;border-radius:11px;text-align:left;background:var(--bl);color:#0b0f14;font-weight:700;font-size:18px}
+.sl .truck.or{background:var(--or)}.sl .truck small{display:block;font-size:14px;font-weight:600}
+.sl .truck[aria-current]{box-shadow:inset 0 0 0 3px #fff}
+.sl .big:active,.sl .truck:active{filter:brightness(.82)}
 .sl .big.wide{grid-column:1/-1}
 .sl .line{background:var(--well);border:1px solid var(--line);border-radius:10px;min-height:52px;padding:8px 14px;width:100%;text-align:left}
 .sl select.line{font-size:17px;font-weight:600}

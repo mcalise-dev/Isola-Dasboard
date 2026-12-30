@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { pendingCount } from "@/lib/offlineQueue";
 import { ask } from "@/components/Dialogs";
 import {
-  KIND_LABEL, checks, dur, hhmm, isWork, lotOf, mmdd, nearest, nextUp, optionText, shiftMs, stops, street, walkOf,
+  KIND_LABEL, TRUCKS, checks, dur, hhmm, isWork, lotOf, mmdd, nearest, nextUp, optionText, shiftMs, stops, street, walkOf,
   type Check, type Kind, type Log, type Shift, type Site, type Storm, type Work,
 } from "@/lib/snowLog";
 
@@ -169,7 +169,7 @@ export default function SnowLog() {
     tell({ where: "shift", text: r === "ok" ? `✓ ${msg}` : `✓ ${msg}. Saved on phone, will sync`, tone: r });
     return true;
   }
-  const start = () => saveShift({ id: crypto.randomUUID(), driver: d.driver, truck: d.shifts[0]?.truck ?? null, started_at: new Date().toISOString(), ended_at: null, paused_at: null, paused_ms: 0 }, "Clocked in");
+  const start = (truck: string) => saveShift({ id: crypto.randomUUID(), driver: d.driver, truck, started_at: new Date().toISOString(), ended_at: null, paused_at: null, paused_ms: 0 }, `Clocked in · Truck #${truck}`);
   const resumed = (s: Shift, t: number): Shift => ({ ...s, paused_ms: Number(s.paused_ms) + (s.paused_at ? t - +new Date(s.paused_at) : 0), paused_at: null });
   const pause = () => shift && saveShift(shift.paused_at ? resumed(shift, Date.now()) : { ...shift, paused_at: new Date().toISOString() }, shift.paused_at ? "Back on the clock" : "Paused");
   async function end() {
@@ -292,14 +292,14 @@ export default function SnowLog() {
                   <p className="mut" style={{ color: shift.paused_at ? "#ffc46b" : "#6fe0a5", fontWeight: 600 }}>{shift.paused_at ? "Paused" : "On the clock"}</p>
                   <div className="cond" style={{ fontSize: 40 }}>{dur(shiftMs(shift, now))}</div>
                   <p className="mut">Clocked in {mmdd(shift.started_at)}, {hhmm(shift.started_at)}</p>
-                  <button className="txt" style={{ padding: 0 }} onClick={() => setTruckOpen(true)}>{shift.truck ? `Truck #${shift.truck} · change` : "Add truck number"}</button>
+                  <button className="txt" style={{ padding: 0 }} onClick={() => setTruckOpen(true)}>{shift.truck ? `Truck #${shift.truck} · change` : "Pick a truck"}</button>
                 </div>
                 <div className="stack" style={{ width: 124 }}>
                   <button className="big sm rd" disabled={busy} onClick={end}>End</button>
                   <button className="big sm" disabled={busy} onClick={pause}>{shift.paused_at ? "Resume" : "Pause"}</button>
                 </div>
               </div>
-            ) : (<><h2>Hi, {d.driver}</h2><button className="big gr" disabled={busy} onClick={start}>Start shift</button></>)}
+            ) : (<><h2>Hi, {d.driver}</h2><button className="big gr" disabled={busy} onClick={() => setTruckOpen(true)}>Start shift</button></>)}
             <Line where="shift" />
           </section>
           <div className="two">
@@ -363,9 +363,19 @@ export default function SnowLog() {
         save={async (row) => { const r = await save("snowlog_logs", row); if (r !== "ok" && r !== "queued") return r; put("logs", row); setFix(null); return ""; }}
         remove={async () => { const { error } = await sb.from("snowlog_logs").delete().eq("id", fix.id); if (error) return error.message; drop("logs", fix.id); setFix(null); return ""; }} /> : null}
       {fixShift ? <FixShift s={fixShift} close={() => setFixShift(null)} save={async (row) => { if (await saveShift(row, "Shift fixed")) setFixShift(null); else return "Not saved. Try again."; return ""; }} /> : null}
-      {truckOpen && shift ? <Sheet title="Truck number" close={() => setTruckOpen(false)}>
-        <form className="stack" onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get("t") || "").replace(/^#/, "").trim(); saveShift({ ...shift, truck: v || null }, "Truck saved"); setTruckOpen(false); }}>
-          <input name="t" className="line" defaultValue={shift.truck ?? ""} aria-label="Truck number" /><button className="big sm gr">Save</button></form></Sheet> : null}
+      {truckOpen ? <Sheet title="Which truck are you using?" close={() => setTruckOpen(false)}>
+        {TRUCKS.map((g) => (
+          <div key={g.group} className="stack">
+            <p className="mut" style={{ fontWeight: 600 }}>{g.group}</p>
+            {g.list.map((t) => (
+              <button key={t.no} className={`truck ${g.tone}`} disabled={busy} aria-current={shift?.truck === t.no || undefined}
+                onClick={() => { setTruckOpen(false); if (!shift) start(t.no); else if (shift.truck !== t.no) saveShift({ ...shift, truck: t.no }, `Truck #${t.no}`); }}>
+                <span>#{t.no} - {t.name}{shift?.truck === t.no ? " ✓" : ""}</span>{t.salter ? <small>{t.salter}</small> : null}
+              </button>
+            ))}
+          </div>
+        ))}
+      </Sheet> : null}
       {setup ? <Sheet title="Settings" close={() => setSetup(false)}>
         <p style={{ fontWeight: 600 }}>Keep the ✅ next to a property for</p>
         <div className="seg" role="group" aria-label="Check mark hours">{[1, 2, 3, 4].map((h) => <button key={h} aria-pressed={d.hours === h} onClick={() => setHours(h)}>{h} hr</button>)}</div>
