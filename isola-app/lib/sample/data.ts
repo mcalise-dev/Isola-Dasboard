@@ -120,7 +120,22 @@ db.app_users = [["Alex", "alex"], ["Robin", "robin"]].map(([n, username]) => ({ 
 db.crew_updates = [{ id: newId(), job_id: jid(1), body: "Truck is set for 9. Be there by 7 so the forms are checked before it shows up.", photos: [swatch("#5B6B73", "#8C8C84")], created_at: new Date(new Date().setHours(6, 40, 0, 0)).toISOString() }];
 db.siteline_updates = [{ id: newId(), job_id: jid(1), update_date: day(-1), body: "We removed the old front steps and hauled the debris away. Forms go in next.", photo_b64: null, photos: [], daily_log_id: null, created_at: ts(-1, 16), publish_at: ts(-1, 18), notified_at: null }];
 db.siteline_shares = [{ job_id: jid(1), token: "sample", created_at: ts(-10), viewed_at: ts(-1), last_viewed_at: ts(-1), view_count: 4 }];
-db.siteline_contact_portals = []; db.siteline_settings = [];
+db.siteline_settings = [];
+db.siteline_shares.push(...db.jobs.filter((j) => j.id !== jid(1) && j.id !== jid(7)).map((j, i) => ({ job_id: j.id, token: "sample" + i, created_at: ts(-10), viewed_at: null, last_viewed_at: null, view_count: 0 })) as any[]);
+const cid = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+db.properties = [[1, "Harborview Main Building", "11 Sample Street"], [2, "Maple Court East", "22 Sample Street"], [4, "Union Mill North", "44 Sample Street"], [5, "Lot C", "55 Sample Street"]].map(([c, label, address]: any) => ({ id: newId(), customer_id: cid(c), label, address, city: "Exampletown", state: "RI" }));
+const cp = (x: any) => ({ id: newId(), token: "sample", label: null, welcome_name: null, title: null, customer_ids: [], property_ids: [], include_job_ids: [], exclude_job_ids: [], pending_job_ids: [], recent_days: 60, active: true, created_at: ts(-30), last_viewed_at: null, view_count: 0, notify_emails: [], ...x });
+db.siteline_contact_portals = [
+  cp({ label: "Dana Sample", welcome_name: "Dana", title: "Harborview Condos", customer_ids: [cid(1)], exclude_job_ids: [jid(19)], pending_job_ids: [jid(6)], view_count: 12, last_viewed_at: ts(-1), notify_emails: ["dana@example.com", "super@example.com"] }),
+  cp({ label: "Chris Sample", welcome_name: "Chris", title: "Maple Court Apartments", include_job_ids: [jid(2), jid(7), jid(14)], view_count: 3, last_viewed_at: ts(-6), notify_emails: ["sample2@example.com"] }),
+  cp({ label: "Pat Sample", welcome_name: "Pat", title: "Bayside Plaza", include_job_ids: [jid(3), jid(15)] }),
+  cp({ label: "Lee Sample", welcome_name: "Lee", title: "Union Mill Lofts", customer_ids: [cid(4)], active: false, view_count: 1, last_viewed_at: ts(-40) }),
+];
+db.customer_contacts = [{ id: newId(), customer_id: cid(1), name: "Morgan Sample", role: "Bookkeeper", email: "books@example.com", phone: null, is_billing: true, sort: 0 }];
+const pa = (x: any) => ({ id: newId(), property_id: null, job_id: null, invite_name: null, name: null, email: null, phone: null, role: null, invite_token: "sample", invite_expires_at: ts(4), claimed_at: null, last_login_at: null, active: true, created_at: ts(-3), invite_email: null, emailed_at: null, ...x });
+db.portal_access = [pa({ customer_id: cid(1), name: "Morgan Sample", email: "books@example.com", claimed_at: ts(-20), last_login_at: ts(-2) }), pa({ customer_id: cid(5), invite_name: "Jordan Sample" })];
+db.siteline_portal_links = [{ email: "sample2@example.com", last_viewed_at: ts(-8), view_count: 2 }];
+db.customers.forEach((c: any) => { if (c.id === cid(6)) c.email = null; });
 const J_ = (id: string) => db.jobs.find((j) => j.id === id) as any;
 const crewOn = (id: string, d?: string) => { const n = thm() ? "Robin" : who(); return who() === "Mike" || db.schedule_entries.some((s) => s.job_id === id && (!d || s.entry_date === d) && s.assignees.includes(n)); };
 const visits = (from: string, to: string) => { const seen = new Set<string>(); return db.schedule_entries.filter((s) => s.assignees.length && s.entry_date >= from && s.entry_date <= to && crewOn(s.job_id, s.entry_date) && !seen.has(s.job_id + s.entry_date) && seen.add(s.job_id + s.entry_date)).map((s) => { const j = J_(s.job_id); const l = db.job_needs.filter((n) => n.job_id === j.id && (!n.work_date || n.work_date === s.entry_date)); const k = db.job_checklist.filter((x) => x.job_id === j.id && x.work_date === s.entry_date); const m = l.filter((n) => n.kind === "material"), tl = l.filter((n) => n.kind === "tool"); const ds = [...new Set(db.schedule_entries.filter((x) => x.job_id === j.id && x.assignees.length).map((x) => x.entry_date))].sort();
