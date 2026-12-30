@@ -257,7 +257,7 @@ export default function ProposalsTab() {
           <div className="shrink-0">{j.proposal_status === "sent" ? pill(j) : null}</div>
         </div>
         {hubRow(j)}
-        <div className="mt-2 flex gap-2 border-t border-border pt-2">
+        <div className="mt-2 flex gap-2 border-t border-border pt-2 max-md:-mx-2 max-md:gap-0.5 max-md:[&_button]:px-2">
           {actions.map((a) => (
             <Button key={a.to} variant="ghost" size="sm" className="h-10" onClick={() => setProposal(j, a.to)}>
               {a.to === "signed" ? <Check size={14} /> : a.to === "declined" ? <X size={14} /> : <RotateCcw size={14} />}

@@ -171,7 +171,7 @@ export default function MyRundown() {
     <div>
       {header}
 
-      <Card className="mb-3 space-y-2 p-2 md:mb-5 md:space-y-2.5 md:p-3.5">
+      <Card className="mb-3 flex flex-col gap-2 p-2 md:mb-5 md:gap-2.5 md:p-3.5">
         <Input placeholder="What are you going to do?" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
         <div className={cn("grid grid-cols-2 gap-2 md:grid-cols-[180px_180px_auto]", !title.trim() && "max-md:hidden")}>
           <Input type="date" aria-label="Day you plan to do it" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -187,7 +187,7 @@ export default function MyRundown() {
         </div>
       </Card>
 
-      <Segmented<View> className="mb-3 max-md:flex max-md:[&>button]:flex-1 max-md:[&>button]:justify-center max-md:[&>button]:px-1 md:mb-5 max-md:[&_svg]:hidden" value={view} onChange={setView} options={[
+      <Segmented<View> className="mb-3 max-md:flex max-md:[&>button]:flex-1 max-md:[&>button]:justify-center max-md:[&>button]:whitespace-nowrap max-md:[&>button]:px-1 md:mb-5 max-md:[&_svg]:hidden" value={view} onChange={setView} options={[
         { value: "today", label: `Today ${countFor("today")}`, icon: <Sun size={14} /> },
         { value: "tomorrow", label: `Tomorrow ${countFor("tomorrow")}` },
         { value: "week", label: `Week ${countFor("week")}`, icon: <CalendarDays size={14} /> },

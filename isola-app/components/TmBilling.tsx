@@ -341,8 +341,8 @@ export default function TmBillingTab() {
       )}
 
       {others.length ? (
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          <select value={addId} onChange={(e) => setAddId(e.target.value)} className="h-9 rounded-lg border border-input bg-transparent px-2 text-sm text-white">
+        <div className="mt-6 flex items-center gap-2">
+          <select value={addId} onChange={(e) => setAddId(e.target.value)} className="h-9 min-w-0 max-w-full rounded-lg border border-input bg-transparent px-2 text-sm text-white">
             <option value="">Make another job T&amp;M…</option>
             {others.map((j) => <option key={j.id} value={j.id}>{jobLabel(j)}</option>)}
           </select>

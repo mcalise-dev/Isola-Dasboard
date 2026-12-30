@@ -164,13 +164,13 @@ export default function OwedTab() {
             const isOpen = open[p.name] ?? true;
             return (
               <div key={p.name} className="rounded-xl border border-border bg-card">
-                <div className="flex items-center gap-3 px-4 py-3">
+                <div className="flex items-center gap-2.5 px-3 py-2.5 md:gap-3 md:px-4 md:py-3">
                   <button onClick={() => setOpen((s) => ({ ...s, [p.name]: !isOpen }))} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                    {isOpen ? <ChevronDown size={16} className="text-neutral-500" /> : <ChevronRight size={16} className="text-neutral-500" />}
+                    {isOpen ? <ChevronDown size={16} className="shrink-0 text-neutral-500" /> : <ChevronRight size={16} className="shrink-0 text-neutral-500" />}
                     <span className="truncate text-base font-semibold text-white">{p.name}</span>
-                    <span className="text-xs text-neutral-500">{p.byJob.length} job{p.byJob.length === 1 ? "" : "s"}</span>
+                    <span className="shrink-0 text-xs text-neutral-500 max-md:hidden">{p.byJob.length} job{p.byJob.length === 1 ? "" : "s"}</span>
                   </button>
-                  <span className="text-lg font-semibold tabular-nums text-amber-300">{money(p.total)}</span>
+                  <span className="text-base font-semibold tabular-nums text-amber-300 md:text-lg">{money(p.total)}</span>
                   <Button size="sm" variant="outline" onClick={() => payPerson(p)} disabled={busy === p.name}>Record payment</Button>
                 </div>
                 {isOpen ? (
@@ -183,12 +183,12 @@ export default function OwedTab() {
                             {jid ? <Link href={`/jobs/${jid}`} className="truncate text-sm font-medium text-neutral-200 hover:underline">{jobName(jid)}</Link>
                               : <span className="text-sm font-medium text-neutral-400">{jobName(null)}</span>}
                             <span className="ml-auto text-sm tabular-nums text-neutral-300">{money(t)}</span>
-                            {p.byJob.length > 1 ? <button onClick={() => payJob(p.name, lines)} className="text-[11px] font-semibold text-neutral-400 underline">paid this job</button> : null}
+                            {p.byJob.length > 1 ? <button onClick={() => payJob(p.name, lines)} className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-neutral-400 underline">paid this job</button> : null}
                           </div>
                           <div className="space-y-1">
                             {lines.map((l) => (
                               <div key={l.id} className="flex items-center gap-2 pl-2 text-xs">
-                                <span className="w-16 shrink-0 text-neutral-500">{fmtDate(l.entry_date)}</span>
+                                <span className="w-[68px] shrink-0 whitespace-nowrap text-neutral-500">{fmtDate(l.entry_date)}</span>
                                 <span className="min-w-0 flex-1 truncate text-neutral-400">
                                   {isReimb(l) ? <span className="font-semibold text-sky-300">Materials reimbursement</span>
                                     : l.hours != null ? `Labor · ${Number(l.hours)}h${l.rate != null ? ` @ $${Number(l.rate)}` : ""}` : (l.category ?? "")}
