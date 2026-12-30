@@ -54,7 +54,7 @@ export default function CrewAdmin() {
         ) : null}
         <section>
           <SectionTitle>What crew see</SectionTitle>
-          <p className="text-sm text-neutral-400">Their jobs, the day&apos;s steps, tools and materials, their own hours and their own pay. Never prices, costs or profit.</p>
+          <p className="text-sm text-neutral-400">Their jobs, the day&apos;s steps, tools and materials, their own hours and their own pay. Never prices, costs or profit. The THM login also shows the THM tab.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="outline" asChild><a href="/field">See what crew see</a></Button>
             <Button variant="outline" asChild><Link href="/crew"><Clock size={15} /> Hours and time clock</Link></Button>
