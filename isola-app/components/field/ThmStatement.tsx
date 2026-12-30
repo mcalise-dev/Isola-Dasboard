@@ -28,7 +28,7 @@ export default function ThmStatement({ owner = false }: { owner?: boolean }) {
   const [snowErr, setSnowErr] = useState(false);
   useEffect(() => {
     if (!owner) return;
-    sb.from("thm_snow_entries").select("id,entry_date,kind,hours,rate,amount,note,settled_date")
+    sb.from("thm_snow_entries").select("id,event,entry_date,kind,hours,rate,amount,note,settled_date")
       .order("entry_date", { ascending: false }).order("created_at", { ascending: false })
       .then(({ data, error }) => { if (error) setSnowErr(true); setSnow((data as SnowEntry[]) ?? []); });
   }, [sb, owner]);
@@ -67,7 +67,7 @@ export default function ThmStatement({ owner = false }: { owner?: boolean }) {
         {snowErr ? <p className="mt-1 text-xs text-amber-300">SNOW didn't load, so it isn't in this balance. Refresh to try again.</p> : null}
       </div>
 
-      {owner && !snowErr && showSnow(snow, today) ? <div className="mt-5"><SnowCard entries={snow} today={today} /></div> : null}
+      {owner && !snowErr && showSnow(snow, today) ? <div className="mt-5"><SnowCard entries={snow} today={today} onChange={(update) => setSnow((list) => update(list ?? []))} /></div> : null}
 
       <h2 className="mt-5 text-[11px] font-bold uppercase tracking-widest text-neutral-400">By job</h2>
       <div className="mt-2 space-y-3">
