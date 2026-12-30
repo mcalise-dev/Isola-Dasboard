@@ -2,15 +2,14 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { Navigation, Timer, MapPin, ChevronRight, ListChecks, Package, Wrench, Users } from "lucide-react";
-import { CheckRow, Empty, H, iso, addDays, dayLabel } from "@/components/field/shared";
+import { Navigation, MapPin, ChevronRight, ListChecks, Package, Wrench, Users } from "lucide-react";
+import { Box, CheckRow, Empty, H, Rows, Title, iso, addDays, dayLabel, dayShort, mapsTo } from "@/components/field/shared";
 import { showError } from "@/components/Toaster";
-import { Ring } from "@/components/field/jobkit";
 import { cn } from "@/lib/utils";
 import CrewClockCard from "@/components/field/CrewClockCard";
 
 // v5.6 crew Today, Jobber/ServiceTitan style: each scheduled day on a job is a "visit".
-// Today's visits on top (what we're doing, what to load), then what's coming up, then punch list / tasks.
+// v10 phone order: clock, today's jobs with the address, tasks and punch list, what's coming up, all jobs.
 type Visit = {
   date: string; job_id: string; job_name: string; location: string | null; work_type: string | null; crew: string | null; mine: boolean; notes: string | null;
   steps_total: number; steps_done: number; mats_total: number; mats_got: number; tools_total: number; tools_got: number; day_no: number; day_count: number; phase?: { name: string; mine: boolean; crew: string[] } | null;
@@ -58,125 +57,120 @@ export default function FieldToday() {
   const addrs = todays.filter((s) => s.location).map((s) => s.location as string);
   const route = addrs.length ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addrs[addrs.length - 1])}${addrs.length > 1 ? `&waypoints=${encodeURIComponent(addrs.slice(0, -1).join("|"))}` : ""}` : "";
 
+  const taskCount = todo.tasks.length + todo.punch.length;
   return (
     <div>
-      <h1 className="text-2xl font-bold text-white">{dayLabel(today)}</h1>
-      <p className="text-sm text-neutral-400">
-        {visits === null ? " " : todays.length ? `${todays.length} visit${todays.length > 1 ? "s" : ""} today` : nextDate ? `Nothing today · next visit ${dayLabel(nextDate)}` : "Nothing on the schedule"}
-      </p>
+      <Title sub={visits === null ? " " : todays.length ? `${todays.length} job${todays.length > 1 ? "s" : ""} today` : nextDate ? `Nothing today · next is ${dayLabel(nextDate)}` : "Nothing on the schedule"}
+        right={addrs.length > 1 ? (
+          <a href={route} target="_blank" rel="noreferrer" className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.14] px-3 text-[14px] font-semibold text-white"><Navigation size={16} /> Start the route</a>
+        ) : null}>
+        {new Date(today + "T12:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+      </Title>
 
-      <CrewClockCard />
+      <CrewClockCard todayIds={todays.filter((v) => v.mine).map((v) => v.job_id)} />
 
-      {route ? (
-        <a href={route} target="_blank" rel="noreferrer" className="mt-2 flex items-center justify-center gap-2 rounded-xl border border-neutral-600 text-white min-h-[52px] font-semibold"><Navigation size={18} /> Start the route</a>
+      {visits === null ? <div className="mt-3 h-40 rounded-xl skeleton" />
+        : todays.length ? <div className="mt-3 space-y-3">{todays.map((v) => <VisitCard key={v.job_id + v.date} v={v} />)}</div>
+        : nextUp.length ? null : <div className="mt-3"><Empty title="No jobs today" sub="Check the Schedule tab for what's coming up." /></div>}
+
+      {taskCount ? (
+        <>
+          {todo.tasks.length ? (
+            <>
+              <H n={todo.tasks.length}>Tasks from Mike</H>
+              <Rows items={todo.tasks} first={5} render={(t) => <CheckRow key={t.id} done={!!t.done} title={t.title} sub={t.job_name} href={`/field/job/${t.job_id}`} onToggle={() => setTask(t.id, !t.done)} />} />
+            </>
+          ) : null}
+          {todo.punch.length ? (
+            <>
+              <H n={todo.punch.length}>Punch list</H>
+              <Rows items={todo.punch} first={5} render={(p) => <CheckRow key={p.id} done={!!p.done} title={p.item} sub={p.job_name} href={`/field/job/${p.job_id}`} onToggle={() => setPunch(p.id, !p.done)} />} />
+            </>
+          ) : null}
+        </>
       ) : null}
 
-      <H>Today's visits</H>
-      {visits === null ? <div className="h-44 rounded-2xl skeleton" />
-        : todays.length ? <div className="space-y-3">{todays.map((v) => <VisitCard key={v.job_id + v.date} v={v} big />)}</div>
-        : <Empty title="No visits today" sub={nextDate ? "Your next one is below." : "Check the Schedule tab for what's coming up."} />}
-
-      {nextUp.length ? (
+      {nextUp.length && !todays.length ? (
         <>
           <H>Next up · {dayLabel(nextDate!)}</H>
-          <div className="space-y-3">{nextUp.map((v) => <VisitCard key={v.job_id + v.date} v={v} big={!todays.length} />)}</div>
+          <div className="space-y-3">{nextUp.map((v) => <VisitCard key={v.job_id + v.date} v={v} />)}</div>
         </>
       ) : null}
 
-      {later.length ? (
+      {(todays.length ? upcoming : later).length ? (
         <>
           <H>Coming up</H>
-          <div className="space-y-2">{later.map((v) => <VisitCard key={v.job_id + v.date} v={v} />)}</div>
-        </>
-      ) : null}
-
-      {todo.punch.length ? (
-        <>
-          <H>Punch list</H>
-          <div className="space-y-2">{todo.punch.map((p) => (
-            <CheckRow key={p.id} done={!!p.done} title={p.item} sub={p.job_name} href={`/field/job/${p.job_id}`} onToggle={() => setPunch(p.id, !p.done)} />
-          ))}</div>
-        </>
-      ) : null}
-
-      {todo.tasks.length ? (
-        <>
-          <H>Tasks from Mike</H>
-          <div className="space-y-2">{todo.tasks.map((t) => (
-            <CheckRow key={t.id} done={!!t.done} title={t.title} sub={t.job_name} href={`/field/job/${t.job_id}`} onToggle={() => setTask(t.id, !t.done)} />
-          ))}</div>
+          <Rows items={todays.length ? upcoming : later} render={(v) => <VisitRow key={v.job_id + v.date} v={v} />} />
         </>
       ) : null}
 
       {mine && mine.length ? (
         <>
-          <H>All your jobs</H>
-          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-neutral-950 divide-y divide-white/[0.05]">
-            {mine.map((j) => (
-              <Link key={j.id} href={`/field/job/${j.id}`} className="flex items-center gap-3 px-4 py-3 min-h-[56px]">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[15px] font-semibold text-white">{j.job_name}</div>
-                  <div className="truncate text-[13px] text-neutral-400">{[j.work_type, j.next_day ? `Next: ${dayLabel(j.next_day)}` : null].filter(Boolean).join(" · ")}</div>
-                </div>
-                <ChevronRight size={18} className="shrink-0 text-neutral-500" />
-              </Link>
-            ))}
-          </div>
+          <H n={mine.length}>All your jobs</H>
+          <Rows items={mine} first={5} render={(j) => (
+            <Link key={j.id} href={`/field/job/${j.id}`} className="flex min-h-[52px] items-center gap-3 px-3.5 py-2 active:bg-white/[0.04]">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15px] font-semibold text-white">{j.job_name}</div>
+                <div className="truncate text-[13px] text-neutral-400">{[j.work_type, j.next_day ? `Next: ${j.next_day === today ? "today" : dayShort(j.next_day)}` : null].filter(Boolean).join(" · ")}</div>
+              </div>
+              <ChevronRight size={18} className="shrink-0 text-neutral-500" />
+            </Link>
+          )} />
         </>
       ) : null}
     </div>
   );
 }
 
-function Stat({ icon: Icon, label, done, total }: { icon: any; label: string; done: number; total: number }) {
-  const complete = total > 0 && done === total;
+// a job on another day: one line
+function VisitRow({ v }: { v: Visit }) {
   return (
-    <div className={cn("rounded-xl border px-2.5 py-2", complete ? "border-emerald-400/30 bg-emerald-400/[0.06]" : "border-white/[0.08] bg-white/[0.03]")}>
-      <div className="flex items-center gap-1 text-[11px] font-semibold text-neutral-400"><Icon size={12} />{label}</div>
-      <div className={cn("mt-0.5 text-[17px] font-bold tabular-nums", complete ? "text-emerald-300" : "text-white")}>
-        {total ? <>{done}<span className="text-[13px] font-semibold text-neutral-500">/{total}</span></> : <span className="text-neutral-600">—</span>}
+    <Link href={`/field/job/${v.job_id}?day=${v.date}`} className="flex min-h-[54px] items-center gap-3 px-3.5 py-2 active:bg-white/[0.04]">
+      <div className="w-9 shrink-0 text-center">
+        <div className="text-[12px] font-semibold leading-tight text-neutral-400">{new Date(v.date + "T12:00").toLocaleDateString("en-US", { weekday: "short" })}</div>
+        <div className="text-[17px] font-semibold leading-tight text-white">{Number(v.date.slice(8))}</div>
       </div>
-    </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[15px] font-semibold text-white">{v.job_name}</div>
+        <div className="truncate text-[13px] text-neutral-400">Day {v.day_no} of {v.day_count}{v.phase ? ` · ${v.phase.name}` : ""}{v.steps_total ? ` · ${v.steps_total} to do` : ""}</div>
+      </div>
+      <ChevronRight size={18} className="shrink-0 text-neutral-500" />
+    </Link>
   );
 }
 
-function VisitCard({ v, big }: { v: Visit; big?: boolean }) {
+const Count = ({ icon: Icon, label, done, total }: { icon: any; label: string; done: number; total: number }) => (
+  <span className="flex items-center gap-1.5 text-[13px] text-neutral-400">
+    <Icon size={14} className={total > 0 && done === total ? "text-emerald-300" : "text-neutral-500"} />{label}
+    <span className={cn("font-semibold tabular-nums", total > 0 && done === total ? "text-emerald-300" : "text-white")}>{done}/{total}</span>
+  </span>
+);
+
+// today's job: name and address up front, then who and what to load, then two big buttons
+function VisitCard({ v }: { v: Visit }) {
   const href = `/field/job/${v.job_id}?day=${v.date}`;
-  const pct = v.steps_total ? v.steps_done / v.steps_total : 0;
-  if (!big) {
-    return (
-      <Link href={href} className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-neutral-950 px-4 py-3 min-h-[60px]">
-        <div className="w-12 shrink-0 text-center">
-          <div className="text-[11px] font-bold uppercase text-neutral-500">{new Date(v.date + "T12:00").toLocaleDateString("en-US", { weekday: "short" })}</div>
-          <div className="text-[18px] font-bold leading-tight text-white">{Number(v.date.slice(8))}</div>
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold text-white">{v.job_name}</div>
-          <div className="truncate text-[13px] text-neutral-400">Day {v.day_no} of {v.day_count}{v.phase ? ` · ${v.phase.name}` : ""}{v.steps_total ? ` · ${v.steps_total} to do` : ""}</div>
-        </div>
-        <ChevronRight size={18} className="shrink-0 text-neutral-500" />
-      </Link>
-    );
-  }
   return (
-    <Link href={href} className="block rounded-2xl border border-white/20 bg-gradient-to-b from-neutral-900 to-neutral-950 p-4">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="text-[12px] font-bold uppercase tracking-wide text-neutral-400">Day {v.day_no} of {v.day_count}{v.work_type ? ` · ${v.work_type}` : ""}</div>
-          <div className="mt-0.5 text-[18px] font-bold leading-tight text-white">{v.job_name}</div>
-          {v.phase ? <div className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-brand/15 px-2.5 py-0.5 text-[12px] font-bold text-brand">Phase: {v.phase.name}{v.phase.mine ? " · you're on it" : ""}</div> : null}
-          {v.location ? <div className="mt-1 flex items-start gap-1 text-[14px] text-neutral-300"><MapPin size={14} className="mt-0.5 shrink-0 text-neutral-500" />{v.location}</div> : null}
-          {v.crew ? <div className="mt-1 flex items-center gap-1 text-[13px] text-neutral-400"><Users size={13} className="shrink-0" /><span className="truncate">{v.crew}</span></div> : null}
+    <Box>
+      <Link href={href} className="block px-3.5 py-3 active:bg-white/[0.04]">
+        <div className="text-[18px] font-semibold leading-tight text-white">{v.job_name}</div>
+        {v.location ? <div className="mt-1 flex items-start gap-1.5 text-[15px] leading-snug text-neutral-200"><MapPin size={16} className="mt-0.5 shrink-0 text-brand" />{v.location}</div> : null}
+        <div className="mt-1 text-[13px] text-neutral-400">
+          Day {v.day_no} of {v.day_count}{v.work_type ? ` · ${v.work_type}` : ""}{v.phase ? <> · <span className={v.phase.mine ? "font-semibold text-brand" : ""}>{v.phase.name}{v.phase.mine ? " (you're on it)" : ""}</span></> : null}
         </div>
-        {v.steps_total ? <Ring value={pct} size={48} stroke={5} /> : null}
+        {v.crew ? <div className="mt-1 flex items-center gap-1.5 text-[13px] text-neutral-400"><Users size={14} className="shrink-0 text-neutral-500" /><span className="truncate">{v.crew}</span></div> : null}
+        {v.notes ? <div className="mt-2 rounded-lg bg-amber-300/[0.09] px-3 py-2 text-[14px] leading-snug text-amber-100">{v.notes}</div> : null}
+        {v.mats_total || v.tools_total || v.steps_total ? (
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {v.mats_total ? <Count icon={Package} label="Materials" done={v.mats_got} total={v.mats_total} /> : null}
+            {v.tools_total ? <Count icon={Wrench} label="Tools" done={v.tools_got} total={v.tools_total} /> : null}
+            {v.steps_total ? <Count icon={ListChecks} label="To do" done={v.steps_done} total={v.steps_total} /> : null}
+          </div>
+        ) : null}
+      </Link>
+      <div className="flex gap-2 p-2">
+        {v.location ? <a href={mapsTo(v.location)} target="_blank" rel="noreferrer" className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg border border-white/[0.14] text-[15px] font-semibold text-white"><Navigation size={17} /> Directions</a> : null}
+        <Link href={href} className="flex min-h-[48px] flex-1 items-center justify-center gap-1 rounded-lg bg-brand text-[15px] font-semibold text-neutral-950">Open job <ChevronRight size={17} /></Link>
       </div>
-      {v.notes ? <div className="mt-2 rounded-lg bg-amber-300/[0.07] px-3 py-2 text-[13px] text-amber-100">{v.notes}</div> : null}
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        <Stat icon={Package} label="Materials" done={v.mats_got} total={v.mats_total} />
-        <Stat icon={Wrench} label="Tools" done={v.tools_got} total={v.tools_total} />
-        <Stat icon={ListChecks} label="To do" done={v.steps_done} total={v.steps_total} />
-      </div>
-      <div className="mt-3 flex items-center justify-center gap-1 rounded-xl bg-brand min-h-[46px] text-[15px] font-bold text-neutral-950">Open this visit <ChevronRight size={16} /></div>
-    </Link>
+    </Box>
   );
 }
