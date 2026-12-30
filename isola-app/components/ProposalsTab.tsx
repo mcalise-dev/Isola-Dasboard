@@ -295,21 +295,21 @@ export default function ProposalsTab() {
       ) : (
         <section>
           <SectionTitle right={<span className="text-sm text-neutral-500">{sent.length}</span>}>Out for signature — 30-day validity</SectionTitle>
-          <div className="grid gap-3 md:grid-cols-2">{sent.map((j) => card(j, [{ label: "Signed", to: "signed" }, { label: "Declined", to: "declined" }]))}</div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{sent.map((j) => card(j, [{ label: "Signed", to: "signed" }, { label: "Declined", to: "declined" }]))}</div>
         </section>
       )}
 
       {signed.length ? (
         <section>
           <SectionTitle right={<span className="text-sm text-neutral-500">{signed.length}</span>}><span className="text-emerald-300">Signed</span></SectionTitle>
-          <div className="grid gap-3 md:grid-cols-2">{signed.map((j) => card(j, [{ label: "Back to sent", to: "sent" }]))}</div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{signed.map((j) => card(j, [{ label: "Back to sent", to: "sent" }]))}</div>
         </section>
       ) : null}
 
       {declined.length ? (
         <section>
           <SectionTitle right={<span className="text-sm text-neutral-500">{declined.length}</span>}>Declined</SectionTitle>
-          <div className="grid gap-3 md:grid-cols-2">{declined.map((j) => card(j, [{ label: "Back to sent", to: "sent" }]))}</div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{declined.map((j) => card(j, [{ label: "Back to sent", to: "sent" }]))}</div>
         </section>
       ) : null}
 

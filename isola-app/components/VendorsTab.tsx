@@ -394,7 +394,7 @@ export default function VendorsTab() {
         </div>
       ) : null}
 
-      <div className="grid items-start gap-2 md:grid-cols-2">
+      <div className="grid items-start grid-cols-1 gap-2 md:grid-cols-2">
         {shown.map((v) => {
           const c = coiState(v);
           const st = STATUS[v.status] ?? { label: v.status, cls: "border-white/10 text-neutral-300" };

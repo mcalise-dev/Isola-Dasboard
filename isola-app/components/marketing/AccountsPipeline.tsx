@@ -147,7 +147,7 @@ export default function AccountsPipeline() {
     <PageHeader title="Commercial pipeline" sub="Property-manager, medical and commercial accounts — from first contact to a won account."
       actions={<Segmented<"board" | "table"> value={mode} onChange={setMode} options={[{ value: "board", label: "Board", icon: <LayoutGrid size={14} /> }, { value: "table", label: "Table", icon: <Rows3 size={14} /> }]} />} />
   );
-  if (loading) return <div>{header}<div className="grid gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-64" />)}</div></div>;
+  if (loading) return <div>{header}<div className="grid grid-cols-1 gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-64" />)}</div></div>;
 
   const card = (a: Account, draggable: boolean) => <AccountCard key={a.key} a={a} draggable={draggable} phone={phone} onOpen={() => setPeekKey(a.key)} onStage={(s) => setStage(a, s)} />;
 
@@ -165,7 +165,7 @@ export default function AccountsPipeline() {
               </Column>
             ))}
           </div>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
             <Collapsed id="none" label="Not contacted yet" open={showNone} onToggle={() => setShowNone((v) => !v)} count={by("none").length} phone={phone}>
               {by("none").map((a) => card(a, !phone))}
             </Collapsed>

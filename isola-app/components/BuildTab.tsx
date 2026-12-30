@@ -232,7 +232,7 @@ export default function BuildTab() {
   const section = (title: string, list: Est[]) => list.length ? (
     <section>
       <SectionTitle right={<span className="text-sm text-neutral-500">{list.length}</span>}>{title}</SectionTitle>
-      <div className="grid gap-2 md:grid-cols-2">{list.map(row)}</div>
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">{list.map(row)}</div>
     </section>
   ) : null;
 
@@ -351,7 +351,7 @@ export function JobBuild({ jobId }: { jobId: string }) {
         Proposal builder
       </SectionTitle>
       {ests.length ? (
-        <div className="grid gap-2 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {ests.map((e) => {
             const sell = Number(e.sell_price || 0), cost = Number(e.cost_total || 0);
             const m = sell > 0 && cost > 0 ? Math.round(((sell - cost) / sell) * 100) : null;
@@ -723,7 +723,7 @@ function BuildDetail({ est, customers, props, workers, book, templates, onBack, 
       {/* ---------------- WALK ---------------- */}
       {step === "walk" ? (
         <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2 md:items-start">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
             <Card>
               <CardHeader><CardTitle>The job</CardTitle></CardHeader>
               <CardContent className="space-y-3">
@@ -987,7 +987,7 @@ function BuildDetail({ est, customers, props, workers, book, templates, onBack, 
             </Card>
           ) : null}
 
-          <div className="grid gap-4 md:grid-cols-2 md:items-start">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
             <Card>
               <CardHeader><CardTitle>Cost basis</CardTitle></CardHeader>
               <CardContent>
@@ -1074,7 +1074,7 @@ function BuildDetail({ est, customers, props, workers, book, templates, onBack, 
       {/* ---------------- SEND ---------------- */}
       {step === "send" ? (
         <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2 md:items-start">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
             <Card>
               <CardHeader><CardTitle>{jobCtx ? "What goes on the job" : "What gets created"}</CardTitle></CardHeader>
               <CardContent>

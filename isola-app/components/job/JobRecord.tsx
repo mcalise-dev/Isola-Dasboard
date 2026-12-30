@@ -231,7 +231,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
 
   if (job === undefined) return (
     <div className="space-y-4"><div className="skeleton h-8 w-64" /><div className="skeleton h-16" />
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]"><div className="skeleton h-80" /><div className="skeleton h-80" /></div></div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_340px]"><div className="skeleton h-80" /><div className="skeleton h-80" /></div></div>
   );
   if (job === null) return <Empty icon={<Briefcase size={28} />} title="Job not found" body="It may have been deleted." action={<Button asChild variant="outline"><Link href={home}>Back to jobs</Link></Button>} />;
 
@@ -394,7 +394,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
         </button>
       )}
 
-      <div className="grid items-start gap-6 own:max-lg:gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid items-start grid-cols-1 gap-6 own:max-lg:gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* main */}
         <div className="min-w-0">
           <Tabs value={tab} onValueChange={setTab}>
@@ -442,7 +442,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
                   </p>
                 ) : null}
               </section>
-              <section className="grid gap-4 md:grid-cols-2 own:max-md:contents">
+              <section className="grid grid-cols-1 gap-4 md:grid-cols-2 own:max-md:contents">
                 <div className="own:max-md:order-1"><MyClock jobId={job.id} compact slim={!partner} /></div>
                 <button onClick={() => setTab("plan")} className="own:max-md:order-7 own:max-md:p-3 own:md:py-2.5 flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 text-left hover:border-white/20">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-white"><ListChecks size={18} /></span>

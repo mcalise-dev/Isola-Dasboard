@@ -361,7 +361,7 @@ export default function BillingTab() {
           </Card>
         ) : null}
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-4">
             <Card>
               <CardHeader><CardTitle>Contract</CardTitle></CardHeader>

@@ -359,7 +359,7 @@ export default function ScheduleTab() {
     });
     if (!keys.length) return <p className="rounded-xl border border-dashed border-white/10 px-4 py-4 text-sm text-neutral-500">Nothing on the schedule for the next two weeks.</p>;
     return (
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {keys.map((k) => {
           const j = k === "_other" ? null : jobById[k];
           const list = groups[k].slice().sort((a, b) => (a.entry_date === b.entry_date ? byTime(a, b) : a.entry_date < b.entry_date ? -1 : 1));
@@ -433,7 +433,7 @@ export default function ScheduleTab() {
         </div>
       ) : null}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid items-start grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="min-w-0 space-y-4">
           {/* crew filter */}
           {crew.length ? (
@@ -507,7 +507,7 @@ export default function ScheduleTab() {
               {lookView === "week" ? "This week" : "Next two weeks"}
             </SectionTitle>
             {lookView === "week" ? (
-              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 {weekDays.map((ds) => {
                   const list = aheadByDate[ds] ?? [];
                   const d = new Date(Number(ds.slice(0, 4)), Number(ds.slice(5, 7)) - 1, Number(ds.slice(8, 10)));

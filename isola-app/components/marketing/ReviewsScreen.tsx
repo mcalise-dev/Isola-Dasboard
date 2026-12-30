@@ -133,12 +133,12 @@ export default function ReviewsScreen() {
     return mailto(p.email, { subject: "Thank you for the referral", body });
   }
 
-  if (loading) return <div><PageHeader title="Reviews & referrals" /><div className="grid gap-5 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /></div></div>;
+  if (loading) return <div><PageHeader title="Reviews & referrals" /><div className="grid grid-cols-1 gap-5 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /></div></div>;
 
   return (
     <div>
       <PageHeader title="Reviews & referrals" sub="Turn finished jobs into reviews, and keep the people who send you work close." />
-      <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.15fr_1fr]">
         <div className="min-w-0 space-y-6">
           <section>
             <SectionTitle right={<span className="text-xs text-neutral-500">{toAsk.length} to ask</span>}>Ask for reviews</SectionTitle>

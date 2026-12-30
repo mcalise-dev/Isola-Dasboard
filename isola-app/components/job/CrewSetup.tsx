@@ -85,7 +85,7 @@ export default function CrewSetup({ jobId, crewNotes, onSaved }: { jobId: string
         <a href={`/field/job/${jobId}`} className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] px-3 min-h-[36px] text-[13px] font-semibold text-neutral-300 hover:text-white"><Eye size={14} /> See what crew see</a>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         <div>
           <div className="mb-2 text-[13px] font-semibold text-neutral-400">On this job</div>
           <div className="flex flex-wrap gap-2">

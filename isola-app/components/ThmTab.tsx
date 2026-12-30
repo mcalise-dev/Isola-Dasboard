@@ -152,7 +152,7 @@ export default function ThmTab() {
 
       <ThmStatement owner />
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Stat
           label="THM owes ISOLA — Invoice #94"
           value={money(inv94Balance)}

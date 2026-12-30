@@ -210,7 +210,7 @@ export default function DocsTab() {
           action={<Button onClick={() => setEditing({ doc_type: "coi", issued_on: todayISO() })}><Plus size={16} /> Add document</Button>}
         />
       ) : (
-        <div className="grid gap-2 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {shown.map((d) => {
             const n = daysLeft(d);
             const t = TYPES.find((x) => x.key === d.doc_type);

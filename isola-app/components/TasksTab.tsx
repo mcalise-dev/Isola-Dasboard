@@ -213,7 +213,7 @@ export default function TasksTab() {
               <span className={s.cls}>{s.label}</span>
               <span className="ml-1.5 text-sm font-normal text-neutral-500">{s.items.length}</span>
             </SectionTitle>
-            <div className="grid gap-1.5 md:grid-cols-2 md:gap-2">{s.items.map(row)}</div>
+            <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-2">{s.items.map(row)}</div>
           </section>
         ))}
       </div>
@@ -227,7 +227,7 @@ export default function TasksTab() {
             {showDone ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             {showDone ? "Hide" : "Show"} completed ({doneTasks.length})
           </Button>
-          {showDone ? <div className="mt-2.5 grid gap-2 md:grid-cols-2">{doneTasks.map(row)}</div> : null}
+          {showDone ? <div className="mt-2.5 grid grid-cols-1 gap-2 md:grid-cols-2">{doneTasks.map(row)}</div> : null}
         </div>
       ) : null}
     </div>

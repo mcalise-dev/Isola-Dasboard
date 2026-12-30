@@ -164,7 +164,7 @@ export default function CustomersList() {
             <span className="text-sm font-semibold text-amber-300">{dupes.length} possible duplicate{dupes.length === 1 ? "" : "s"}</span>
             <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Hide duplicates" onClick={() => setDupsHidden(true)}><X size={15} /></Button>
           </div>
-          <div className="grid gap-1.5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
             {dupes.map(({ a, b, why }, i) => (
               <div key={i} className="flex items-center gap-2 rounded-lg bg-white/[0.04] px-3 py-2">
                 <div className="min-w-0 flex-1">
@@ -347,7 +347,7 @@ function AccountExpansion({ c, props, jobs }: { c: any; props: any[]; jobs: any[
     return <p className="py-2 text-sm text-neutral-500">No properties or jobs yet. <Link href={`/customers/${c.id}`} className="text-neutral-300 underline">Open the record</Link> to add one.</p>;
   }
   return (
-    <div className="grid gap-2 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
       {groups.map((g) => (
         <div key={g.key} className="rounded-lg border border-white/[0.06] bg-neutral-950 px-3 py-2.5">
           <div className="flex items-start gap-2">

@@ -312,7 +312,7 @@ export default function DispatchBoard() {
     return (
       <div>
         {header}
-        <div className="grid gap-4 md:grid-cols-[1fr_300px]" aria-busy="true">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_300px]" aria-busy="true">
           <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div>
           <div className="space-y-2"><Skeleton className="h-20" /><Skeleton className="h-20" /></div>
         </div>
@@ -339,7 +339,7 @@ export default function DispatchBoard() {
             <Agenda days={days} rows={rows} entries={entries} rowsOf={rowsOf} jobById={jobById} today={today} onOpen={setOpenEntry} />
           </div>
         ) : (
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
+          <div className="grid items-start grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
             <div className="min-w-0 space-y-3">
               <Grid days={days} rows={rows} cellMap={cellMap} jobById={jobById} today={today} onOpen={setOpenEntry} />
               <Legend />

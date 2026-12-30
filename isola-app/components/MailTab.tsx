@@ -131,7 +131,7 @@ export default function MailTab() {
           {openFus.length ? (
             <section>
               <SectionTitle right={<Badge variant="warning">{openFus.length} open</Badge>}>Follow-ups</SectionTitle>
-              <div className="grid gap-2 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                 {openFus.map((f) => {
                   const due = f.reminder_date && f.reminder_date <= today;
                   return (
@@ -165,7 +165,7 @@ export default function MailTab() {
                 body="Ask Claude to sweep your inbox for job threads, or add a mail note yourself."
                 action={<Button variant="outline" onClick={() => { setAdding("mail"); setForm({}); }}><Mail size={16} /> Mail note</Button>} />
             ) : (
-              <div className="grid gap-2 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                 {highlights.map((h) => (
                   <Card key={h.id} className="px-4 py-3">
                     <div className="flex items-start justify-between gap-3">

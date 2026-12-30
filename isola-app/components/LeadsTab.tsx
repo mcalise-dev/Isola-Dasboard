@@ -143,7 +143,7 @@ export default function LeadsTab() {
       {adding ? (
         <Card className="mb-4 space-y-3 p-4">
           <Field label="Job Name"><Input placeholder="e.g. 59 Cedar St" value={form.job_name} onChange={(e) => setForm({ ...form, job_name: e.target.value })} /></Field>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Customer"><Input value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} /></Field>
             <Field label="Location"><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></Field>
             <Field label="Job Type"><Input placeholder="Concrete, wall…" value={form.job} onChange={(e) => setForm({ ...form, job: e.target.value })} /></Field>
@@ -163,7 +163,7 @@ export default function LeadsTab() {
           action={!q && !adding ? <Button variant="outline" size="sm" onClick={() => setAdding(true)}><Plus size={15} /> Add a lead</Button> : undefined}
         />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {shown.map((l) => {
             const age = daysSince(l.created_at);
             const seen = visitByJob[l.id];

@@ -105,12 +105,12 @@ export default function VisitsTab() {
 
       {adding ? (
         <Card className="mb-4 space-y-3 p-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Date"><Input type="date" value={form.visit_date} onChange={(e) => setForm({ ...form, visit_date: e.target.value })} /></Field>
             <Field label="Weather"><Input value={form.weather} onChange={(e) => setForm({ ...form, weather: e.target.value })} /></Field>
           </div>
           <Field label="Property Address"><Input value={form.property_address} onChange={(e) => setForm({ ...form, property_address: e.target.value })} /></Field>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Client / Company"><Input value={form.client_company} onChange={(e) => setForm({ ...form, client_company: e.target.value })} /></Field>
             <Field label="Met With"><Input value={form.met_with} onChange={(e) => setForm({ ...form, met_with: e.target.value })} /></Field>
           </div>
@@ -120,7 +120,7 @@ export default function VisitsTab() {
           <Field label="Purpose"><Input value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} /></Field>
           <Field label="Dimensions"><Input value={form.dimensions} onChange={(e) => setForm({ ...form, dimensions: e.target.value })} /></Field>
           <Field label="Observed Conditions"><div className="flex items-start gap-2"><Textarea rows={3} className="flex-1" value={form.observed_conditions} onChange={(e) => setForm({ ...form, observed_conditions: e.target.value })} /><Dictate hasText={!!form.observed_conditions} onText={(t) => setForm((p) => ({ ...p, observed_conditions: (p.observed_conditions ?? "") + t }))} /></div></Field>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Photos Taken"><Input value={form.photos_taken} onChange={(e) => setForm({ ...form, photos_taken: e.target.value })} /></Field>
             <Field label="Follow-up Needed"><Input value={form.follow_up_needed} onChange={(e) => setForm({ ...form, follow_up_needed: e.target.value })} /></Field>
           </div>
@@ -136,7 +136,7 @@ export default function VisitsTab() {
           action={!adding ? <Button variant="outline" size="sm" onClick={() => setAdding(true)}><Plus size={15} /> Log a visit</Button> : undefined}
         />
       ) : (
-        <div className="grid items-start gap-3 md:grid-cols-2">
+        <div className="grid items-start grid-cols-1 gap-3 md:grid-cols-2">
           {visits.map((v) => (
             <Card key={v.id}>
               <button className="flex min-h-[56px] w-full items-start gap-3 px-4 py-3 text-left" onClick={() => setOpen(open === v.id ? null : v.id)} aria-expanded={open === v.id}>

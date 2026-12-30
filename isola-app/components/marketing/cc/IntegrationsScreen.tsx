@@ -79,7 +79,7 @@ export default function IntegrationsScreen() {
         actions={<Button asChild variant="outline" size="sm"><Link href="/marketing/audit">Audit log</Link></Button>} />
 
       {/* safety */}
-      <section id="safety" className="mb-8 grid gap-3 lg:grid-cols-3">
+      <section id="safety" className="mb-8 grid grid-cols-1 gap-3 lg:grid-cols-3">
         <Card className="p-4 lg:col-span-2">
           <div className="flex items-start gap-3">
             {policy?.writes_enabled ? <ShieldCheck size={22} className="mt-0.5 text-amber-300" /> : <ShieldOff size={22} className="mt-0.5 text-neutral-400" />}

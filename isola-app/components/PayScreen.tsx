@@ -155,7 +155,7 @@ export default function PayScreen() {
       <section>
         <SectionTitle right={<span className="text-sm text-neutral-500">{rows.length} jobs</span>}>Completed jobs — you vs. company</SectionTitle>
         {!rows.length ? <Empty title="No completed jobs yet" body="Mark a job Complete and it shows up here." /> : (
-          <div className="grid gap-2 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {rows.map((r) => {
               const good = r.perDay != null && r.perDay >= tgt;
               return (

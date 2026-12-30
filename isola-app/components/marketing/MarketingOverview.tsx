@@ -106,7 +106,7 @@ export default function MarketingOverview() {
             <Stat label={`Jobs won ${rangeLabel}`} value={m.won.length} tone={m.won.length ? "ok" : undefined} hint={usd0(m.wonDollars) + " won"} />
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.1fr_1fr]">
             <section>
               <SectionTitle>Lead funnel</SectionTitle>
               <div className="rounded-xl border border-border bg-card p-4">
@@ -169,7 +169,7 @@ export default function MarketingOverview() {
             {m.unset ? <p className="mt-2 text-xs text-neutral-500">Set a lead source on each job (open the job, edit, Lead source) so this table can show which channels bring in work.</p> : null}
           </section>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <section>
               <SectionTitle right={<Link href="/marketing/targets?view=due" className="text-[13px] text-neutral-400 hover:text-white">All due <ArrowRight className="inline" size={13} /></Link>}>Overdue follow-ups</SectionTitle>
               {m.due.length === 0 ? <Empty icon={<TargetIcon size={20} />} title="Nothing due" body="Every target's next follow-up is in the future." /> : (
