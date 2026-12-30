@@ -45,7 +45,7 @@ function MadeLine({ mike, isola, together, sub, total }: { mike: number; isola: 
     <div className={cn(total ? "rounded-lg border border-border bg-white/[0.04] px-3 py-2" : "mt-1.5 border-t border-white/[0.06] pt-1.5")}>
       <div className="grid grid-cols-3 gap-2">
         {cell("You made", mike, mike < 0 ? "text-red-300" : "text-emerald-300")}
-        {cell("Isola made", isola, "text-amber-300")}
+        {cell("Isola made", isola, "text-white")}
         {cell("Together", together, together < 0 ? "text-red-300" : "text-white")}
       </div>
       {sub ? <div className="mt-0.5 text-xs text-neutral-500">{sub}</div> : null}
@@ -337,7 +337,7 @@ export default function ReportsTab() {
 
   return (
     <div className="pb-28 space-y-5">
-      <PageHeader className="mb-0" title="Reports" sub="Tap any number to see the jobs behind it" />
+      <PageHeader className="mb-5" title="Reports" sub="Tap any number to see the jobs behind it" />
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
         {tile("collected", "Collected", fmt0(totPaid), `${invoiced.length} invoiced jobs`, "ok")}
@@ -353,7 +353,7 @@ export default function ReportsTab() {
         <SectionTitle>What you made and what Isola made</SectionTitle>
         <div className="grid grid-cols-3 gap-2">
           {tile("mike", "You made", signed0(mt.mike), "after every cost", "ok")}
-          {tile("isola", "Isola made", signed0(mt.isola), "day overhead + machine", "ok")}
+          {tile("isola", "Isola made", signed0(mt.isola), "day overhead + machine")}
           {tile("together", "Together", signed0(mt.together), `${mt.n} finished job${mt.n === 1 ? "" : "s"}`)}
         </div>
         {leftOut.length ? (
