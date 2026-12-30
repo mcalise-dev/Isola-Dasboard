@@ -119,3 +119,14 @@ export const H = ({ children, n, right }: { children: React.ReactNode; n?: numbe
     {right ? <span className="ml-auto">{right}</span> : null}
   </div>
 );
+
+/** Shown when a page couldn't be read, so an empty list never looks like "nothing there". */
+export function NotLoaded({ retry }: { retry: () => void }) {
+  const { t } = useT();
+  return (
+    <div role="status" className="mt-3 flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+      <p className="min-w-0 flex-1 text-[15px] text-neutral-200">{t("This page couldn't load. Check your signal.")}</p>
+      <button type="button" onClick={retry} className="min-h-[44px] shrink-0 rounded-lg border border-white/[0.14] px-3 text-[14px] font-semibold text-white">{t("Try again")}</button>
+    </div>
+  );
+}

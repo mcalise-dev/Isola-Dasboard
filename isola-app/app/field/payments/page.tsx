@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useT } from "@/lib/crewLang";
-import { Box, Empty, Fold, H, Rows, Title } from "@/components/field/shared";
+import { noSignal } from "@/lib/crewSaved";
+import { Box, Empty, Fold, H, NotLoaded, Rows, Title } from "@/components/field/shared";
 
 // v6.7: a crew member's own pay — what they've been paid (checks/cash), the work those
 // payments covered, and what's still owed. Only their own lines; no rates, no job prices.
@@ -20,16 +21,20 @@ export default function FieldPayments() {
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState(false);
 
-  useEffect(() => {
-    supabase.rpc("crew_my_payments").then(({ data, error }) => { if (error) setErr(true); else setD(data as Data); });
-  }, []);
+  const [bad, setBad] = useState(false);
+
+  function load() {
+    supabase.rpc("crew_my_payments").then(({ data, error }) => { setBad(noSignal(error)); setErr(!!error && !noSignal(error)); if (!error) setD(data as Data); });
+  }
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   const row = "flex min-h-[52px] items-center gap-3 px-3.5 py-2";
   return (
     <div>
       <Title>{t("Payments")}</Title>
       {err ? <p className="mt-3 text-[15px] text-neutral-400">{t("Payments aren't available yet — check back soon.")}</p> : null}
-      {!d && !err ? <div className="mt-3 h-16 rounded-xl skeleton" /> : null}
+      {bad ? <NotLoaded retry={load} /> : null}
+      {!d && !err && !bad ? <div className="mt-3 h-16 rounded-xl skeleton" /> : null}
       {d ? (
         <>
           <div className="mt-3 grid grid-cols-2 divide-x divide-border overflow-hidden rounded-xl border border-border bg-card">
