@@ -331,7 +331,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
             <h1 className="text-2xl font-semibold leading-tight text-white own:max-md:text-xl md:text-[28px]">{job.job_name || job.customer}</h1>
             <p className="mt-1 truncate text-sm text-neutral-400 own:max-md:mt-0 own:max-md:text-[13px]">{[job.customer, job.location, job.job].filter(Boolean).join(" · ") || "—"}</p>
           </div>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto own:max-sm:[&>*]:h-9 own:max-sm:[&>a]:flex-1 own:max-sm:[&>button]:flex-1 own:max-sm:[&>button:last-child]:flex-none">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto own:max-sm:flex-nowrap own:max-sm:gap-1.5 own:max-sm:[&>*]:h-9 own:max-sm:[&>*]:px-1.5 own:max-sm:[&>a]:flex-1 own:max-sm:[&>button]:flex-1 own:max-sm:[&>button:last-child]:flex-none">
             {partner ? null : <PostUpdate jobId={job.id} jobName={job.job_name || job.customer} short />}
             {tel.length >= 7 ? <Button asChild variant="outline" size="sm"><a href={`tel:${tel.slice(0, 11)}`}><Phone size={15} /> Call</a></Button> : null}
             {job.location ? <Button asChild variant="outline" size="sm"><a href={`https://maps.google.com/?q=${encodeURIComponent(job.location)}`} target="_blank" rel="noreferrer"><Navigation size={15} /> Map</a></Button> : null}
