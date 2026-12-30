@@ -7,6 +7,7 @@ import { Box, CheckRow, Empty, H, Rows, Title, iso, addDays, dayLabel, dayShort,
 import { showError } from "@/components/Toaster";
 import { cn } from "@/lib/utils";
 import CrewClockCard from "@/components/field/CrewClockCard";
+import { agoText, type CrewUpdate } from "@/components/field/CrewUpdates";
 
 // v5.6 crew Today, Jobber/ServiceTitan style: each scheduled day on a job is a "visit".
 // v10 phone order: clock, today's jobs with the address, tasks and punch list, what's coming up, all jobs.
@@ -20,6 +21,7 @@ export default function FieldToday() {
   const [visits, setVisits] = useState<Visit[] | null>(null);
   const [mine, setMine] = useState<any[] | null>(null);
   const [todo, setTodo] = useState<{ punch: any[]; tasks: any[] }>({ punch: [], tasks: [] });
+  const [news, setNews] = useState<CrewUpdate[]>([]);
   const today = iso(new Date());
   const horizon = iso(addDays(new Date(), 14));
 
@@ -35,6 +37,7 @@ export default function FieldToday() {
     const td: any = t.data ?? {};
     setTodo({ punch: td.punch ?? [], tasks: td.tasks ?? [] });
   }
+  useEffect(() => { supabase.rpc("crew_update_feed").then(({ data }) => setNews(Array.isArray(data) ? (data as CrewUpdate[]) : [])); }, [supabase]);
   useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
 
   async function setPunch(id: string, done: boolean) {
@@ -72,7 +75,7 @@ export default function FieldToday() {
       <CrewClockCard todayIds={todays.filter((v) => v.mine).map((v) => v.job_id)} />
 
       {visits === null ? <div className="mt-3 h-40 rounded-xl skeleton" />
-        : todays.length ? <div className="mt-3 space-y-3">{todays.map((v) => <VisitCard key={v.job_id + v.date} v={v} />)}</div>
+        : todays.length ? <div className="mt-3 space-y-3">{todays.map((v) => <VisitCard key={v.job_id + v.date} v={v} news={news.find((u) => u.job_id === v.job_id)} />)}</div>
         : nextUp.length ? null : <div className="mt-3"><Empty title="No jobs today" sub="Check the Schedule tab for what's coming up." /></div>}
 
       {visits && tasks.length ? (
@@ -145,7 +148,7 @@ const Count = ({ icon: Icon, label, done, total }: { icon: any; label: string; d
 );
 
 // today's job: name and address up front, then who and what to load, then two big buttons
-function VisitCard({ v }: { v: Visit }) {
+function VisitCard({ v, news }: { v: Visit; news?: CrewUpdate }) {
   const href = `/field/job/${v.job_id}?day=${v.date}`;
   return (
     <Box>
@@ -157,6 +160,7 @@ function VisitCard({ v }: { v: Visit }) {
         </div>
         {v.crew ? <div className="mt-1 flex items-center gap-1.5 text-[13px] text-neutral-400"><Users size={14} className="shrink-0 text-neutral-500" /><span className="truncate">{v.crew}</span></div> : null}
         {v.notes ? <div className="mt-2 rounded-lg bg-amber-300/[0.09] px-3 py-2 text-[14px] leading-snug text-amber-100">{v.notes}</div> : null}
+        {news ? <div className="mt-2 rounded-lg bg-amber-300/[0.09] px-3 py-2 text-[14px] leading-snug text-white"><b className="font-semibold text-amber-200">Update {agoText(news.created_at)}: </b><span className="line-clamp-2">{news.body || `${news.photo_count} photo${news.photo_count === 1 ? "" : "s"}`}</span></div> : null}
         {v.mats_total || v.tools_total || v.steps_total ? (
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             {v.mats_total ? <Count icon={Package} label="Materials" done={v.mats_got} total={v.mats_total} /> : null}

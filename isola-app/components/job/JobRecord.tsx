@@ -25,6 +25,7 @@ import { MoneyPanel, ProposalPanel, DocsPanel } from "@/components/job/hub";
 import { JobBuild } from "@/components/BuildTab";
 import ThmPanel from "@/components/job/ThmPanel";
 import { ThmJobOwed } from "@/components/field/ThmStatement";
+import PostUpdate from "@/components/job/PostUpdate";
 import SiteLinePanel from "@/components/job/SiteLinePanel";
 import JobTimeline from "@/components/job/JobTimeline";
 import BudgetPanel from "@/components/field/BudgetPanel";
@@ -327,6 +328,7 @@ export default function JobRecord({ id, partner = false }: { id: string; partner
             <p className="mt-1 truncate text-sm text-neutral-400 own:max-md:mt-0 own:max-md:text-[13px]">{[job.customer, job.location, job.job].filter(Boolean).join(" · ") || "—"}</p>
           </div>
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto own:max-sm:[&>*]:h-9 own:max-sm:[&>a]:flex-1 own:max-sm:[&>button]:flex-1 own:max-sm:[&>button:last-child]:flex-none">
+            {partner ? null : <PostUpdate jobId={job.id} jobName={job.job_name || job.customer} className="max-sm:!h-11 max-sm:basis-full" />}
             {tel.length >= 7 ? <Button asChild variant="outline" size="sm"><a href={`tel:${tel.slice(0, 11)}`}><Phone size={15} /> Call</a></Button> : null}
             {job.location ? <Button asChild variant="outline" size="sm"><a href={`https://maps.google.com/?q=${encodeURIComponent(job.location)}`} target="_blank" rel="noreferrer"><Navigation size={15} /> Map</a></Button> : null}
             <Button variant="outline" size="sm" onClick={() => editJob(job)}><Pencil size={15} /> Edit</Button>

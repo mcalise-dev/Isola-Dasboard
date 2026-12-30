@@ -8,6 +8,7 @@ import { showError } from "@/components/Toaster";
 import { splitPhase, phaseTitle, isHeadsUp, DayPicker, CallChip, needMeta, phonesIn, pickDefaultDay, fmtTime, type DayKey } from "@/components/field/jobkit";
 import { cn } from "@/lib/utils";
 import CrewClockCard from "@/components/field/CrewClockCard";
+import CrewUpdates from "@/components/field/CrewUpdates";
 import CrewPhases from "@/components/field/CrewPhases";
 import PlacesCard from "@/components/field/PlacesCard";
 
@@ -126,6 +127,7 @@ export default function FieldJob() {
 
       <CrewClockCard jobId={id} />
 
+      <CrewUpdates jobId={id} onPhoto={setBig} />
       {j.crew_notes ? <MikeNote text={j.crew_notes} /> : null}
 
       {coming ? (
