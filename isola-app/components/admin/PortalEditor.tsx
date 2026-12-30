@@ -90,7 +90,7 @@ export default function PortalEditor({ sb, data, portal, customer, onClose, onSa
     const text = (s: string | null) => s?.trim() || null;
     const v: Draft = { ...f, label: text(f.label), welcome_name: text(f.welcome_name), title: text(f.title) };
     // only what changed goes up, so a change made somewhere else at the same time isn't written over
-    const patch = row ? Object.fromEntries(KEYS.filter((k) => JSON.stringify(v[k]) !== JSON.stringify(row[k])).map((k) => [k, v[k]])) : v;
+    const patch = row ? Object.fromEntries(KEYS.filter((k) => JSON.stringify(v[k]) !== JSON.stringify(row[k])).map((k) => [k, v[k]])) : { ...v, active: true };
     const r = !row ? await sb.from("siteline_contact_portals").insert(patch).select("*").single()
       : Object.keys(patch).length ? await sb.from("siteline_contact_portals").update(patch).eq("id", row.id).select("*").single() : { data: row, error: null };
     setBusy(false);
