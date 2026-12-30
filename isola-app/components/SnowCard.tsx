@@ -2,7 +2,7 @@
 import { Snowflake } from "lucide-react";
 import { fmtDate } from "@/lib/format";
 
-// SNOW on the THM tab: one card for the season, not a list of jobs (v100).
+// SNOW on the THM tab: one card for the season, not a list of jobs (v106).
 // Hours at $30 and the commissions Mike gives us. THM owes this to Isola.
 // Mike's side only — never render it on a /field page.
 export type SnowEntry = {

@@ -1,4 +1,4 @@
--- v100 (12/29/26): SNOW on the THM tab.
+-- v106 (12/29/26): SNOW on the THM tab.
 -- One running list for the season: Mike's snow hours at $30/hr and the commissions he gives us.
 -- It is money THM owes Isola, the way last season's snow was (Invoice #94).
 -- Mike's side only: owner-only policy, and crew_thm_statement() (what Tyler sees) never reads it.

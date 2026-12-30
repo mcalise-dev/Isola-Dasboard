@@ -23,7 +23,7 @@ export default function ThmStatement({ owner = false }: { owner?: boolean }) {
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState(false);
   const [showSettled, setShowSettled] = useState(false);
-  // v100: SNOW is Mike's side only. Tyler's page never asks for it, and the table is owner-only anyway.
+  // v106: SNOW is Mike's side only. Tyler's page never asks for it, and the table is owner-only anyway.
   const [snow, setSnow] = useState<SnowEntry[] | null>(owner ? null : []);
   const [snowErr, setSnowErr] = useState(false);
   useEffect(() => {
