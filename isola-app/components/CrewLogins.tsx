@@ -2,9 +2,10 @@
 // v4.4 crew app logins; v108: one line per person, and one sheet to change their login name, password or both.
 // Everything goes through the crew-accounts server function, which checks that the owner is asking. Passwords are
 // only ever sent to be set: an existing one can't be read by anyone, this page included.
+// A partner's login (is_thm) keeps its name here; only its password and on/off can change, as before.
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { showToast, showError } from "@/components/Toaster";
+import { showToast } from "@/components/Toaster";
 import { ask, copyText } from "@/components/Dialogs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -45,7 +46,7 @@ export default function CrewLogins({ workers }: { workers: any[] }) {
     await Promise.all(l.map(async (x) => { try { const r = await call({ action: "status", user_id: x.user_id }); st[x.user_id] = { banned: r.banned || !x.active, last: r.last_sign_in_at }; } catch { /* shown without a last sign-in */ } }));
     setStatus(st);
   }
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useEffect(() => { load(); if (window.location.hash === "#logins") document.getElementById("logins")?.scrollIntoView(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   const crew = workers.filter((w) => !w.is_owner && w.active);
   const of = (w: any) => logins?.find((x) => x.worker_id === w.id);
@@ -56,7 +57,7 @@ export default function CrewLogins({ workers }: { workers: any[] }) {
     <section id="logins" className="scroll-mt-24">
       <SectionTitle right={<a href="/field" className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-neutral-300 hover:text-white"><Eye size={15} /> See what crew see</a>}>Crew logins</SectionTitle>
       <p className="mb-2 text-sm text-neutral-400">Each person signs in with their own name and password, and clocks in and out on their page.</p>
-      {without.length ? <p className="mb-2 text-sm text-amber-300">No login yet: {without.map((w) => w.name).join(", ")}. They can't clock in until you give them one.</p> : null}
+      {without.length ? <p className="mb-2 text-sm text-amber-300">No login yet: {without.map((w) => w.name).join(", ")}. They can't clock themselves in until you give them one.</p> : null}
       <Card className="divide-y divide-border overflow-hidden">
         {crew.map((w) => {
           const l = of(w), last = l ? status[l.user_id]?.last : null;
@@ -85,25 +86,26 @@ function Editor({ worker, login, isOff, call, reload, close }: { worker: any; lo
   const [name, setName] = useState(login?.username ?? clean(String(worker.name ?? "").split(" ")[0]));
   const [pw, setPw] = useState(login ? "" : suggest());
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const [done, setDone] = useState<{ username: string; password: string; old?: boolean } | null>(null);
   const renamed = !!login && name !== login.username;
   const ok = name.length >= 2 && (login ? (renamed || !!pw) && (!pw || pw.length >= 8) : pw.length >= 8);
   const site = typeof window !== "undefined" ? window.location.origin : "";
 
   async function save() {
-    setBusy(true);
+    setBusy(true); setErr("");
     try {
       const r = login ? await call({ action: "update", user_id: login.user_id, username: name, ...(pw ? { password: pw } : {}) }) : await call({ action: "create", worker_id: worker.id, username: name, password: pw });
       setDone({ username: r?.username ?? name, password: pw, old: !!login && r?.signed_out === false });
       reload();
-    } catch (e: any) { showError(e.message); }
+    } catch (e: any) { setErr(e.message); }
     setBusy(false);
   }
   async function power() {
     if (!login) return;
     if (!isOff && !(await ask({ title: `Turn off ${worker.name}'s login?`, body: "They can't sign in or clock in until you turn it back on. Their hours stay.", confirm: "Turn off", danger: true }))) return;
     try { await call({ action: isOff ? "on" : "off", user_id: login.user_id }); showToast(isOff ? "Login turned on" : "Login turned off"); reload(); close(); }
-    catch (e: any) { showError(e.message); }
+    catch (e: any) { setErr(e.message); }
   }
 
   if (done) return (
@@ -116,7 +118,7 @@ function Editor({ worker, login, isOff, call, reload, close }: { worker: any; lo
       </div>
       {done.password ? <p className="text-sm text-neutral-400">Copy it now. It can't be shown again, only changed.</p> : null}
       {login ? <p className={cn("text-sm", done.old ? "text-amber-300" : "text-neutral-400")}>{done.old ? "Saved, but their old phones may stay signed in for a while. Turn the login off and on to be sure." : "Their old sign-ins are ended, so they need to sign in again."}</p> : null}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="mt-1 grid grid-cols-2 gap-2">
         <Button className="h-12" onClick={() => copyText(`Isola crew app: ${site}\nName: ${done.username}${done.password ? `\nPassword: ${done.password}` : ""}`, "Copied")}><Copy size={16} /> Copy</Button>
         <Button variant="outline" className="h-12" onClick={close}>Done</Button>
       </div>
@@ -127,7 +129,7 @@ function Editor({ worker, login, isOff, call, reload, close }: { worker: any; lo
     <DialogContent aria-describedby={undefined}>
       <DialogHeader><DialogTitle>{login ? `${worker.name}'s login` : `Give ${worker.name} a login`}</DialogTitle></DialogHeader>
       <div className="space-y-3">
-        <Field label="Login name"><Input value={name} onChange={(e) => setName(clean(e.target.value))} autoCapitalize="none" autoCorrect="off" autoComplete="off" className="h-12 text-[16px]" /></Field>
+        <Field label="Login name"><Input value={name} disabled={!!login && worker.is_thm} onChange={(e) => { setName(clean(e.target.value)); setErr(""); }} autoCapitalize="none" autoCorrect="off" autoComplete="off" className="h-12 text-[16px]" /></Field>
         <Field label={login ? "New password (leave empty to keep the one they have)" : "Password"}>
           <div className="flex gap-2">
             <Input value={pw} onChange={(e) => setPw(e.target.value)} autoCapitalize="none" autoCorrect="off" autoComplete="new-password" placeholder={login ? "Keep the same" : ""} className="h-12 text-[16px]" />
@@ -137,7 +139,8 @@ function Editor({ worker, login, isOff, call, reload, close }: { worker: any; lo
         </Field>
         {login ? <p className="text-[13px] text-neutral-400">Saving signs {worker.name} out everywhere, so tell them the new {renamed && pw ? "name and password" : renamed ? "name" : "password"}.</p> : null}
       </div>
-      <div className="flex gap-2">
+      {err ? <p role="alert" className="text-sm font-semibold text-red-300">{err}</p> : null}
+      <div className="mt-1 flex gap-2">
         {login ? <Button variant="outline" className={cn("h-12", !isOff && "text-red-300")} onClick={power} disabled={busy}><Power size={15} /> {isOff ? "Turn on" : "Turn off"}</Button> : null}
         <Button className="h-12 flex-1 text-[15px]" onClick={save} disabled={busy || !ok}>{busy ? "Saving…" : login ? "Save" : "Create login"}</Button>
       </div>
