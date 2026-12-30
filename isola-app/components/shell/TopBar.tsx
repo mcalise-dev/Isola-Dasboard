@@ -124,7 +124,7 @@ export default function TopBar() {
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Mike Calise · Isola LLC</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => router.push("/crew")}>Crew logins</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => router.push("/admin")}>Admin</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => router.push("/docs")}>Documents & insurance</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => { const f = document.getElementById("logout-form") as HTMLFormElement | null; f?.requestSubmit(); }}><LogOut size={16} /> Sign out</DropdownMenuItem>

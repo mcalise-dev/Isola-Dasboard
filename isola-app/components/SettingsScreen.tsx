@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input, Field } from "@/components/ui/input";
 import { PageHeader, SectionTitle, ListSkeleton, LoadError } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
-import { ArrowUp, ArrowDown, X, Smartphone, LogOut, HardHat, Download, Bell, BellOff, Send } from "lucide-react";
+import { ArrowUp, ArrowDown, X, Smartphone, LogOut, ShieldCheck, Download, Bell, BellOff, Send } from "lucide-react";
 
 const APP_VERSION = "4.8";
 const PINS_KEY = "isola.nav.pins";
@@ -438,10 +438,10 @@ function AppSection() {
             <p className="mt-1 text-sm text-neutral-400">
               Signed in as <span className="text-neutral-100">{email === undefined ? "…" : email ?? "unknown"}</span>
             </p>
-            <p className="mt-3 text-sm text-neutral-400">Labor rates and crew logins live on Crew &amp; time.</p>
+            <p className="mt-3 text-sm text-neutral-400">Client portals, crew logins and pay rates are on the Admin page.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button variant="outline" asChild>
-                <Link href="/crew#logins"><HardHat size={16} /> Crew logins</Link>
+                <Link href="/admin"><ShieldCheck size={16} /> Open Admin</Link>
               </Button>
               <Button variant="outline" onClick={signOut}><LogOut size={16} /> Sign out</Button>
             </div>

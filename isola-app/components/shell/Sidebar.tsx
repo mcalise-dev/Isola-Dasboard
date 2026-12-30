@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronDown, Pin, PinOff } from "lucide-react";
-import { GROUPS, HOME, SETTINGS, ALL_ITEMS, activeItem, screensOf, type NavItem } from "@/lib/nav";
+import { GROUPS, HOME, ADMIN, SETTINGS, ALL_ITEMS, activeItem, screensOf, type NavItem } from "@/lib/nav";
 import { useAttention } from "@/lib/attention";
 import { cn } from "@/lib/utils";
 
@@ -135,7 +135,8 @@ export function NavGroups({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         );
       })}
-      <div className="border-t border-border pt-3">
+      <div className="space-y-0.5 border-t border-border pt-3">
+        <NavLink item={ADMIN} on={hit?.entry === ADMIN} onClick={onNavigate} />
         <NavLink item={SETTINGS} on={hit?.entry === SETTINGS} onClick={onNavigate} />
       </div>
     </nav>

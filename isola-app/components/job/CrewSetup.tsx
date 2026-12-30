@@ -101,7 +101,7 @@ export default function CrewSetup({ jobId, crewNotes, onSaved }: { jobId: string
                 </button>
               );
             })}
-            {workers.length === 0 ? <p className="text-sm text-neutral-500">No crew set up yet (Crew &amp; time).</p> : null}
+            {workers.length === 0 ? <p className="text-sm text-neutral-500">No crew set up yet (add them in Admin).</p> : null}
           </div>
           <p className="mt-2 text-[12px] text-neutral-500">Crew see any job they're scheduled on.</p>
         </div>
