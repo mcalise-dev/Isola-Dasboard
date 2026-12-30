@@ -38,8 +38,11 @@ const jobs = [
   J(14, 1, "Maple Court Catch Basin", "Drainage", "complete", 3600, { completed_date: day(-3), quoted_date: day(-31), won_date: day(-20), start_date: day(-5), mike_days: 2 }),
   J(15, 2, "Bayside Sidewalk", "Concrete", "complete", 7850, { completed_date: day(-48), invoiced_date: day(-47), due_date: day(-17), qbo_invoice_ref: "S-1015", mike_days: 3 }),
   J(16, 3, "Union Mill Steps", "Concrete stairs", "complete", 9400, { completed_date: day(-20), invoiced_date: day(-19), due_date: day(11), qbo_invoice_ref: "S-1016", mike_days: 4 }),
-  J(17, 4, "Office Park Patch", "Asphalt", "complete", 2900, { completed_date: day(-70), invoiced_date: day(-69), paid_date: day(-30), paid_amount: 2900, qbo_invoice_ref: "S-1009", mike_days: 1 }),
+  J(17, 4, "Office Park Patch", "Asphalt", "complete", 2900, { completed_date: day(-70), invoiced_date: day(-69), paid_date: day(-30), paid_amount: 2900, qbo_invoice_ref: "S-1009" }),
   J(18, 5, "Church Steps", "Concrete stairs", "complete", 6100, { completed_date: day(-90), invoiced_date: day(-88), paid_date: day(-20), paid_amount: 6100, qbo_invoice_ref: "S-1007", mike_days: 3 }),
+  J(20, 4, "Sample Park Drain Tie-in", "Drainage", "complete", 9800, { completed_date: day(-12), invoiced_date: day(-11), paid_date: day(-4), paid_amount: 9800, qbo_invoice_ref: "S-1020", partner: "THM", thm_deal: "split" }),
+  J(21, 1, "Maple Court Window Caulking", "Water abatement", "complete", 4800, { completed_date: day(-15), invoiced_date: day(-14), paid_date: day(-6), paid_amount: 4800, qbo_invoice_ref: "S-1021", partner: "NF", thm_deal: "split", partner_share: 1525 }),
+  J(22, 2, "Bayside Planter Stone", "Drainage", "complete", 3900, { completed_date: day(-9), invoiced_date: day(-8), paid_date: day(-2), paid_amount: 3900, qbo_invoice_ref: "S-1022" }),
   J(19, 0, "Harborview Spring Walls", "Masonry", "future", 9800, { quoted_date: day(-60), updated_at: ts(-50) }),
 ];
 
@@ -52,6 +55,9 @@ const job_costs = [
   cost(13, -8, "Materials", "Sample Supply Co", null, 740), cost(13, -7, "Labor", null, "Alex", 540), cost(14, -4, "Materials", "Sample Supply Co", null, 610), cost(14, -4, "Labor", null, "Robin", 420),
   cost(15, -50, "Materials", "Sample Ready Mix", null, 1640), cost(15, -49, "Labor", null, "Alex", 980), cost(16, -22, "Materials", "Sample Ready Mix", null, 1820), cost(16, -21, "Labor", null, "Alex", 1260),
   cost(17, -71, "Materials", "Sample Asphalt", null, 640), cost(18, -92, "Materials", "Sample Ready Mix", null, 1290), cost(18, -91, "Labor", null, "Robin", 760),
+  cost(20, -13, "Materials", "Sample Supply Co", null, 1450), cost(20, -13, "Labor", null, "Alex", 400), cost(20, -12, "Labor", null, "Alex", 400), cost(20, -12, "THM", "THM", null, 750),
+  cost(21, -16, "Materials", "Sample Supply Co", null, 390), cost(21, -15, "Labor", null, "Robin", 340), cost(21, -15, "Labor", null, "Mike", 1020),
+  cost(22, -9, "Materials", "Sample Supply Co", null, 880), cost(22, -9, "Labor", null, "Alex", 420), cost(22, -9, "Equipment / Rental", "Isola", null, 500, { notes: "Machine charge, machine on site" }),
   { ...cost(1, 0, "Materials", null, null, 0), category: null, amount: null, status: "pending" },
 ];
 const spentOn = (id: string) => job_costs.filter((c) => c.job_id === id).reduce((a, c) => a + (Number(c.amount) || 0), 0);
@@ -63,7 +69,7 @@ export const db: Record<string, any[]> = {
   jobs, job_costs, customers: cust,
   workers: [{ id: newId(), name: "Mike", is_owner: true, is_thm: false, active: true, rate: 85, rate_type: "hourly" }, { id: newId(), name: "Alex", is_owner: false, is_thm: false, active: true, rate: 45, rate_type: "hourly" }, { id: newId(), name: "Robin", is_owner: false, is_thm: false, active: true, rate: 40, rate_type: "hourly" }],
   job_financials: jobs.map((j) => { const co = j.id === jid(1) ? 650 : 0; const paid = j.id === jid(18) ? 7334 : j.paid_date ? Number(j.price_amount) : j.id === jid(1) ? 4900 : 0; const total = (Number(j.price_amount) || 0) + co;
-    return { job_id: j.id, job_name: j.job_name, customer: j.customer, status: j.status, completed_date: j.completed_date, contract_base: j.price_amount, contract_total: total, paid_to_date: paid, balance_due: total - paid, partner: null, spent: spentOn(j.id) }; }),
+    return { job_id: j.id, job_name: j.job_name, customer: j.customer, status: j.status, completed_date: j.completed_date, contract_base: j.price_amount, contract_total: total, paid_to_date: paid, balance_due: total - paid, partner: j.partner, partner_share: Number(j.partner_share) || 0, change_orders: co, actual_cost: spentOn(j.id), net_profit: total - spentOn(j.id), net_to_isola: total - spentOn(j.id) - (Number(j.partner_share) || 0), work_type: j.job, qbo_invoice_ref: j.qbo_invoice_ref, invoiced_date: j.invoiced_date, estimated_cost: null, spent: spentOn(j.id) }; }),
   schedule_entries: [
     ent(0, 1, { item_type: "pour", company: "Sample Ready Mix", qty: "6 yd, 4000 psi", start_time: "09:00:00", status: "confirmed" }),
     ent(0, 1, { assignees: ["Mike", "Alex"], assignee: "Mike, Alex", start_time: "07:00:00", sort: 1 }),
