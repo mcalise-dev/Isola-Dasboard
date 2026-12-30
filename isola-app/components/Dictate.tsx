@@ -32,7 +32,7 @@ function getCtor(): SpeechCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export default function Dictate({ onText, hasText, className }: { onText: (text: string) => void; hasText?: boolean; className?: string }) {
+export default function Dictate({ onText, hasText, className, big, fallback }: { onText: (text: string) => void; hasText?: boolean; className?: string; /** wide button with words, for gloves (THM Snow) */ big?: string; /** shown when this browser can't listen */ fallback?: React.ReactNode }) {
   const [ok, setOk] = useState(false);
   const [on, setOn] = useState(false);
   const [interim, setInterim] = useState("");
@@ -78,7 +78,13 @@ export default function Dictate({ onText, hasText, className }: { onText: (text:
 
   function stop() { try { rec.current?.stop(); } catch { /* ignore */ } }
 
-  if (!ok) return null;
+  if (!ok) return fallback ?? null;
+  if (big) return (
+    <span style={{ display: "block" }}>
+      <button type="button" className={big} aria-pressed={on} onClick={() => (on ? stop() : start())}>{on ? "Stop listening" : "Speak"}</button>
+      {on ? <span role="status" style={{ display: "block", marginTop: 6 }}>{interim || "Listening…"}</span> : null}
+    </span>
+  );
   return (
     <span className={cn("relative inline-flex shrink-0", className)}>
       <Button type="button" variant="outline" size="icon"

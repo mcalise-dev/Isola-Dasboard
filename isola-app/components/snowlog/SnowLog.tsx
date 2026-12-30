@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { pendingCount } from "@/lib/offlineQueue";
+import Dictate from "@/components/Dictate";
 import { ask, copyText } from "@/components/Dialogs";
 import {
   KIND_LABEL, TRUCKS, checks, dur, hhmm, isWork, lotOf, mmdd, nearest, nextUp, optionText, shiftMs, shiftReport, stops, street, walkOf,
@@ -42,6 +43,7 @@ export default function SnowLog() {
   const [dir, setDir] = useState("");
   const [fix, setFix] = useState<Log | null>(null);
   const [fixShift, setFixShift] = useState<Shift | null>(null);
+  const [noteId, setNoteId] = useState<string | null>(null);
   const [ending, setEnding] = useState(false);
   const [setup, setSetup] = useState(false);
   const [truckOpen, setTruckOpen] = useState(false);
@@ -265,6 +267,7 @@ export default function SnowLog() {
           <div className="row"><span className="mut">Moving on in {left}s</span>
             <span><button className="txt" onClick={() => setClearAt(null)}>Stay here</button><button className="txt" onClick={() => clearSite(work)}>Next now</button></span></div>
         ) : null}
+        {site && here[0] ? <button className="line" style={{ textAlign: "center", fontWeight: 600 }} onClick={() => { setClearAt(null); setNoteId(here[0].id); }}>{here[0].note ? "Change note" : "Add a note by voice"}</button> : null}
         <div className="sep" />
         <label className="f">Or choose a property{Picker({ value: pick, onPick: choose, marks: done })}</label>
       </section>
@@ -396,6 +399,8 @@ export default function SnowLog() {
           </div>
         ))}
       </Sheet> : null}
+      {noteId ? (() => { const l = d.logs.find((x) => x.id === noteId); return l ? <NoteSheet l={l} name={siteName(l.site_id)} close={() => setNoteId(null)}
+        save={async (note) => { const row = { ...l, note }; const r = await save("snowlog_logs", row); if (r !== "ok" && r !== "queued") return `Not saved. ${r}`; put("logs", row); setNoteId(null); tell({ where: "work", text: r === "ok" ? "✓ Note saved" : "✓ Note saved on phone, will sync", tone: r }); return ""; }} /> : null; })() : null}
       {ending && shift ? <EndShift worked={dur(shiftMs(shift, now))} notes={shift.notes ?? ""} end={end} close={() => setEnding(false)} /> : null}
       {report ? (() => { const text = shiftReport(report.s, report.logs, d.sites, now); return (
         <Sheet title="Shift report" close={() => setReport(null)}>
@@ -433,10 +438,32 @@ function FixLog({ l, sites, close, save, remove }: { l: Log; sites: Site[]; clos
       {l.site_id ? <label className="f">Property<select className="line" value={r.site_id!} onChange={(e) => setR({ ...r, site_id: e.target.value })}>{stops(sites).map((s) => <option key={s.id} value={s.id}>{s.address}</option>)}</select></label> : null}
       {isWork(l.kind, "salt") ? <div className="seg" role="group" aria-label="Application size">{(["full", "half"] as const).map((a) => <button key={a} aria-pressed={r.amount === a} onClick={() => setR({ ...r, amount: a })}>{a === "full" ? "Full" : "Half"}</button>)}</div> : null}
       <label className="f">Time<input className="line" type="datetime-local" value={t} onChange={(e) => setT(e.target.value)} /></label>
-      <label className="f">Note<input className="line" value={r.note ?? ""} onChange={(e) => setR({ ...r, note: e.target.value || null })} /></label>
+      <Talk label="Note" v={r.note ?? ""} set={(f) => setR((x) => ({ ...x, note: f(x.note ?? "") || null }))} />
       {msg ? <p className="say bad">{msg}</p> : null}
       <button className="big sm gr" disabled={!t} onClick={async () => setMsg(await save({ ...r, at: t === toLocal(l.at) ? l.at : new Date(t).toISOString() }))}>Save</button>
       <button className="txt" style={{ color: "#ff8d8d" }} onClick={async () => { if (!sure) return setSure(true); setMsg(await remove()); }}>{sure ? "Tap again to delete" : "Delete entry"}</button>
+    </Sheet>
+  );
+}
+
+/** A note box you can talk into. Falls back to the keyboard's own mic where the browser can't listen. */
+function Talk({ label, v, set }: { label: string; v: string; set: (f: (x: string) => string) => void }) {
+  return (
+    <div className="stack">
+      <label className="f">{label}<textarea className="line" rows={3} value={v} onChange={(e) => { const t = e.target.value; set(() => t); }} /></label>
+      <Dictate big="big sm" hasText={!!v.trim()} onText={(t) => set((x) => x + t)} fallback={<p className="mut">To talk instead of type, tap the box, then the mic on your keyboard.</p>} />
+    </div>
+  );
+}
+
+function NoteSheet({ l, name, close, save }: { l: Log; name: string; close: () => void; save: (n: string | null) => Promise<string> }) {
+  const [v, setV] = useState(l.note ?? ""); const [msg, setMsg] = useState("");
+  return (
+    <Sheet title="Note" close={close}>
+      <p className="mut">{name} · {KIND_LABEL[l.kind]} · {hhmm(l.at)}</p>
+      <Talk label="Note" v={v} set={setV} />
+      {msg ? <p className="say bad">{msg}</p> : null}
+      <button className="big sm gr" onClick={async () => setMsg(await save(v.trim() || null))}>Save note</button>
     </Sheet>
   );
 }
@@ -446,7 +473,7 @@ function EndShift({ worked, notes, end, close }: { worked: string; notes: string
   return (
     <Sheet title="End your shift?" close={close}>
       <p>{worked} on the clock.</p>
-      <label className="f">Shift notes<textarea className="line" rows={3} value={v} onChange={(e) => setV(e.target.value)} /></label>
+      <Talk label="Shift notes" v={v} set={setV} />
       {msg ? <p className="say bad">{msg}</p> : null}
       <button className="big sm rd" disabled={busy} onClick={async () => { setBusy(true); const m = await end(v); if (m) { setMsg(m); setBusy(false); } }}>End shift</button>
     </Sheet>
@@ -461,7 +488,7 @@ function FixShift({ s, close, save }: { s: Shift; close: () => void; save: (s: S
       <label className="f">Clocked in<input className="line" type="datetime-local" value={a} onChange={(e) => setA(e.target.value)} /></label>
       {s.ended_at ? <label className="f">Clocked out<input className="line" type="datetime-local" value={b} onChange={(e) => setB(e.target.value)} /></label> : null}
       <label className="f">Minutes paused<input className="line" inputMode="numeric" value={p} onChange={(e) => setP(e.target.value.replace(/\D/g, ""))} /></label>
-      <label className="f">Shift notes<textarea className="line" rows={3} value={nt} onChange={(e) => setNt(e.target.value)} /></label>
+      <Talk label="Shift notes" v={nt} set={setNt} />
       {msg ? <p className="say bad">{msg}</p> : null}
       <button className="big sm gr" onClick={async () => {
         if (!a || (s.ended_at && !b)) return setMsg("Fill in both times.");
