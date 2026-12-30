@@ -1,5 +1,5 @@
-import ClockApp from "@/components/ClockApp";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Time Clock — Isola" };
-
-export default function Page() { return <ClockApp />; }
+// v108: the PIN clock is gone. Saved links to it open the crew page, where everyone clocks in with their own
+// login (middleware sends anyone who isn't signed in to the sign-in page first).
+export default function Page() { redirect("/field"); }

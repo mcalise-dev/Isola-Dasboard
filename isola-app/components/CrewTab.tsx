@@ -5,7 +5,7 @@ import MyClock from "@/components/MyClock";
 import CrewClock from "@/components/CrewClock";
 import CrewLogins from "@/components/CrewLogins";
 import { showError, showToast } from "@/components/Toaster";
-import { ask, copyText } from "@/components/Dialogs";
+import { ask } from "@/components/Dialogs";
 import { withTimeout, firstError } from "@/lib/load";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,7 @@ import { Input, NativeSelect, Field } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { PageHeader, SectionTitle, Stat, Empty, ListSkeleton, LoadError } from "@/components/ui/bits";
 import { cn } from "@/lib/utils";
-import { Plus, Copy, ExternalLink, LogOut, ChevronRight, Clock } from "lucide-react";
+import { Plus, LogOut, ChevronRight, Clock } from "lucide-react";
 
 const money = (n: any) => (n == null ? "—" : "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const hhmm = (from: string, to?: string | null) => {
@@ -67,15 +67,10 @@ export default function CrewTab() {
     load();
   }
 
-  const clockUrl = typeof window !== "undefined" ? `${window.location.origin}/clock` : "/clock";
-  async function copyClock() {
-    await copyText(clockUrl, "Link copied");
-  }
-
   const header = (
     <PageHeader
       title="Crew & time"
-      sub="Who's on the clock, hours by job, and crew PINs"
+      sub="Who's on the clock, hours by job, and crew logins"
       actions={<Button variant="outline" onClick={() => setEditing({})}><Plus size={16} /> Crew member</Button>}
     />
   );
@@ -100,15 +95,7 @@ export default function CrewTab() {
         <Stat label="Crew" value={workers.filter((w) => w.active).length} />
       </div>
 
-      <Card className="p-4">
-        <div className="text-[15px] font-semibold text-white">Crew clock-in link</div>
-        <div className="mt-1 break-all text-xs text-neutral-400">{clockUrl}</div>
-        <div className="mt-3 flex gap-2">
-          <Button variant="outline" size="sm" className="h-10" onClick={copyClock}><Copy size={14} /> Copy link</Button>
-          <Button asChild variant="outline" size="sm" className="h-10"><a href="/clock" target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Open</a></Button>
-        </div>
-        <p className="mt-2 text-xs text-neutral-500">Send this to the guys once — they save it to their home screen and punch in with their PIN. Hours post to the job automatically.</p>
-      </Card>
+      <CrewLogins workers={workers} />
 
       {onClock.length ? (
         <section>
@@ -163,16 +150,16 @@ export default function CrewTab() {
         </section>
 
         <section className="min-w-0">
-          <SectionTitle right={<Button variant="ghost" size="sm" onClick={() => setEditing({})}><Plus size={14} /> Add</Button>}>Crew &amp; PINs</SectionTitle>
+          <SectionTitle right={<Button variant="ghost" size="sm" onClick={() => setEditing({})}><Plus size={14} /> Add</Button>}>Crew &amp; pay rates</SectionTitle>
           {workers.length === 0 ? (
-            <Empty title="No crew yet" body="Add each guy with a PIN so they can punch in." />
+            <Empty title="No crew yet" body="Add each person here, then give them a login above." />
           ) : (
             <Card className="overflow-hidden">
               {workers.map((w) => (
                 <button key={w.id} onClick={() => setEditing(w)} className="flex min-h-[52px] w-full items-center justify-between gap-2 border-b border-border px-4 py-2.5 text-left last:border-0 hover:bg-white/[0.03]">
                   <div className="min-w-0">
                     <div className={cn("text-sm font-semibold", w.active ? "text-white" : "text-neutral-500 line-through")}>{w.name}</div>
-                    <div className="text-xs text-neutral-500">PIN {w.pin}</div>
+                    {w.active ? null : <div className="text-xs text-neutral-500">Not active</div>}
                   </div>
                   <div className="flex items-center gap-2 text-xs tabular-nums text-neutral-400">
                     {w.rate ? `$${w.rate}/${w.rate_type === "daily" ? "day" : "hr"}` : "no rate"}
@@ -185,8 +172,6 @@ export default function CrewTab() {
         </section>
       </div>
 
-      <CrewLogins workers={workers} />
-
       <Dialog open={!!editing} onOpenChange={(o) => { if (!o) setEditing(null); }}>
         {editing ? (
           <WorkerEditor key={editing.id ?? "new"} supabase={supabase} worker={editing.id ? editing : null} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
@@ -196,21 +181,24 @@ export default function CrewTab() {
   );
 }
 
+// Nobody uses PINs any more, but the workers table still needs one that is unique (the "Clock out" button below uses it).
+const hiddenPin = () => String(100000000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000000));
+
 function WorkerEditor({ supabase, worker, onClose, onSaved }: any) {
   const [f, setF] = useState({
-    name: worker?.name ?? "", pin: worker?.pin ?? "", rate: String(worker?.rate ?? ""),
+    name: worker?.name ?? "", rate: String(worker?.rate ?? ""),
     rate_type: worker?.rate_type ?? "hourly", phone: worker?.phone ?? "", active: worker?.active ?? true,
   });
   const [busy, setBusy] = useState(false);
   const set = (k: string) => (e: any) => setF((s) => ({ ...s, [k]: e.target.value }));
 
   async function save() {
-    if (!f.name.trim() || !f.pin.trim()) { showError("Name and PIN are required."); return; }
+    if (!f.name.trim()) { showError("Add a name."); return; }
     setBusy(true);
-    const row = { name: f.name.trim(), pin: f.pin.trim(), rate: Number(f.rate) || null, rate_type: f.rate_type, phone: f.phone || null, active: f.active };
+    const row = { name: f.name.trim(), rate: Number(f.rate) || null, rate_type: f.rate_type, phone: f.phone || null, active: f.active };
     const { error } = worker
       ? await supabase.from("workers").update(row).eq("id", worker.id)
-      : await supabase.from("workers").insert(row);
+      : await supabase.from("workers").insert({ ...row, pin: hiddenPin() });
     setBusy(false);
     if (error) showError("Save failed: " + error.message); else { showToast("Saved"); onSaved(); }
   }
@@ -222,10 +210,7 @@ function WorkerEditor({ supabase, worker, onClose, onSaved }: any) {
       </DialogHeader>
       <div className="space-y-3">
         <Field label="Name"><Input value={f.name} onChange={set("name")} /></Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="PIN"><Input value={f.pin} onChange={set("pin")} inputMode="numeric" /></Field>
-          <Field label="Phone"><Input value={f.phone} onChange={set("phone")} inputMode="tel" /></Field>
-        </div>
+        <Field label="Phone"><Input value={f.phone} onChange={set("phone")} inputMode="tel" /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Rate"><Input value={f.rate} onChange={set("rate")} inputMode="decimal" /></Field>
           <Field label="Per"><NativeSelect value={f.rate_type} onChange={set("rate_type")}><option value="hourly">Hour</option><option value="daily">Day</option></NativeSelect></Field>

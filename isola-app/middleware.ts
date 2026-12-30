@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_URL, SUPABASE_KEY } from "./lib/supabase/client";
 
-// Routes that must work with NO login: the client hub, the crew time clock, and the
+// Routes that must work with NO login: the client hub, and the
 // private calendar feed (its token is checked in the database), and the vendor COI/W-9
 // upload page (it can only call the insert-only vendor_submit RPC), client punch-list links, SiteLine
 // client update links (/site/, read-only via public_siteline), contact portals (/portal/, read-only
@@ -10,7 +10,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from "./lib/supabase/client";
 // (/siteline + /api/siteline/, server-secret issued, token-read), Tyler's THM materials link
 // (/thm-submit/, token-checked insert-only RPC), and the push
 // delivery routes (they protect themselves with a server secret).
-const PUBLIC_PREFIXES = ["/p/", "/clock", "/cal/", "/vendor-submit", "/punch/", "/site/", "/portal/", "/siteline", "/thm-submit/", "/partner-submit/", "/partner-portal/", "/api/push/", "/api/siteline/"];
+const PUBLIC_PREFIXES = ["/p/", "/cal/", "/vendor-submit", "/punch/", "/site/", "/portal/", "/siteline", "/thm-submit/", "/partner-submit/", "/partner-portal/", "/api/push/", "/api/siteline/"];
 const isPublic = (path: string) =>
   PUBLIC_PREFIXES.some((p) => path === p.replace(/\/$/, "") || path.startsWith(p));
 
